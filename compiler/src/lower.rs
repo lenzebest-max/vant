@@ -500,6 +500,11 @@ impl<'c> Lw<'c> {
             TK::Call(..) => self.call_e(e, None),
             TK::Closure(c) => self.closure(*c),
             TK::Hash(x) => { let sv = self.operand(x); self.hash(x.ty, sv) }
+            TK::Print(err, parts) if parts.len() > 1 && parts[1..].iter().any(|p| matches!(p, IP::E(e, _) if mutates(e))) => {
+                // A later part changes something: build the text in order first.
+                let t = TE::new(TK::Interp(parts.clone()), self.ck.str_(), e.span);
+                return self.val(&TE::new(TK::Print(*err, vec![IP::E(t, Spec::default())]), UNIT, e.span));
+            }
             TK::Print(err, parts) => {
                 let (f, g) = (self.rt(if *err { "rt_err_begin" } else { "rt_out_begin" }), self.rt(if *err { "rt_err_end" } else { "rt_out_end" }));
                 self.push();
@@ -673,8 +678,26 @@ impl<'c> Lw<'c> {
         if t == CHAR { let v = self.sv_val(&x, t); let f = self.rt("show_char"); self.call(f, vec![v, out], None); return }
         if t == BOOL { let v = self.sv_val(&x, t); let f = self.rt("show_bool"); self.call(f, vec![v, out], None); return }
         if t == st { let a = self.sv_ad(x, t); let p = self.ptr(&a); let f = self.method(st, "append").unwrap(); self.call(f, vec![out, p], None); return }
-        let a = self.sv_ad(x, t); let p = self.ptr(&a);
+        let a = self.sv_ad(x, t);
+        if self.ck.as_opt(t).is_some() {
+            // Directly printed optionals show just the value; inside containers text keeps its quotes.
+            let sp = sp.clone();
+            return self.each(t, &a, &mut |s, i, fs| {
+                if i == 0 { return s.lit("none", out.clone()) }
+                let (ft, x) = &fs[0];
+                let (ft, x) = if let TyK::Ref(r) = *ft.k() { let q = s.load(V::Ptr, x, 0); (r, Ad(q, 0)) } else { (*ft, x.clone()) };
+                let v = s.opnd(&x, ft); s.show(ft, v, &sp, out.clone())
+            });
+        }
+        let p = self.ptr(&a);
         let f = self.func(Key::Show(t)); self.call(f, vec![p, out], None);
+    }
+    /// Print a value inside a container: text and characters are quoted.
+    fn show_in(&mut self, t: Ty, x: Sv, out: E) {
+        if t == self.ck.str_() { let d = self.sv_ad(x, t); let p = self.ptr(&d); let f = self.rt("show_quoted"); self.call(f, vec![p, out], None); }
+        else if t == CHAR { self.lit("'", out.clone()); self.show(t, x, &Spec::default(), out.clone()); self.lit("'", out) }
+        else if self.ck.as_opt(t).is_some() { let a = self.sv_ad(x, t); let p = self.ptr(&a); let f = self.func(Key::Show(t)); self.call(f, vec![p, out], None); }
+        else { self.show(t, x, &Spec::default(), out) }
     }
     fn lit(&mut self, s: &str, out: E) { let t = self.ck.str_(); let h = self.hdr(&s.into()); self.show(t, Sv::At(Ad(E::Data(h), 0)), &Spec::default(), out) }
 
@@ -771,7 +794,7 @@ impl<'c> Lw<'c> {
             "load64" => { let x = self.val(&a[0]); let p = self.i2p(x); self.load(V::I64, &Ad(p, 0), 3) }
             "show_inner" => {
                 let x = self.operand(&a[0]); let o = self.addr(&a[1]); let o = self.ptr(&o);
-                if t == self.ck.str_() { let d = self.sv_ad(x, t); let p = self.ptr(&d); let f = self.rt("show_quoted"); self.call(f, vec![p, o], None); } else { self.show(t, x, &Spec::default(), o) }
+                self.show_in(t, x, o);
                 int(0)
             }
             _ => {
@@ -1116,6 +1139,7 @@ impl<'c> Lw<'c> {
                 let body = ci.body.clone().unwrap();
                 self.scan(&body, c + 1);
                 let env = self.reg(V::Ptr); ps.push((V::Ptr, PAttr::None, 0));
+                self.params(&mut ps, &ci.params, &ci.convs);
                 let locals = self.b.locals.clone();
                 for (i, l) in captures(self.ck, c, &locals).iter().enumerate() {
                     let p = self.load(V::Ptr, &Ad(E::R(env), i as i32 * vsize(V::Ptr) as i32), 0);
@@ -1123,7 +1147,6 @@ impl<'c> Lw<'c> {
                     let loc = if self.is_ref(*l) { Loc::Reg(r) } else { Loc::Mem(Ad(p, 0)) };
                     self.b.locs.insert(*l, loc);
                 }
-                self.params(&mut ps, &ci.params, &ci.convs);
                 self.exec(&body);
                 self.s(S::Trap);
                 self.end(id, ps, ci.ret);
@@ -1250,7 +1273,7 @@ impl<'c> Lw<'c> {
     fn glue_show(&mut self, id: u32, t: Ty) {
         let mut ps = self.begin(UNIT); let (p, out) = (self.reg(V::Ptr), self.reg(V::Ptr)); ps.push((V::Ptr, PAttr::Read, self.ck.layout(t).size)); ps.push((V::Ptr, PAttr::Mut, 24));
         let out = E::R(out); let a = Ad(E::R(p), 0); let st = self.ck.str_();
-        let inner = |s: &mut Self, t: Ty, x: &Ad, out: E| { if t == st { let f = s.rt("show_quoted"); let p = s.ptr(x); s.call(f, vec![p, out], None); } else { let x = s.opnd(x, t); s.show(t, x, &Spec::default(), out) } };
+        let inner = |s: &mut Self, t: Ty, x: &Ad, out: E| { let x = s.opnd(x, t); s.show_in(t, x, out) };
         let t0 = t.strip();
         if let TyK::Ref(_) = &*t.k() { let q = self.load(V::Ptr, &a, 0); inner(self, t0, &Ad(q, 0), out); }
         else if let Some(f) = self.method(t, "show_into") { let x = if self.by_value(t) { let v = self.ck.layout(t).s.unwrap(); self.load(v, &a, 0) } else { E::R(p) }; self.call(f, vec![x, out], None); }
@@ -1275,4 +1298,5 @@ impl<'c> Lw<'c> {
         self.s(S::Ret(None)); self.end(id, ps, UNIT);
     }
 }
+fn mutates(e: &TE) -> bool { if let TK::Call(_, a, _) = &e.k { if a.iter().any(|a| a.conv == Conv::Mut) { return true } } let mut r = false; children(e, &mut |c| r |= mutates(c)); r }
 fn has_call(e: &TE) -> bool { if matches!(e.k, TK::Call(..) | TK::Closure(_) | TK::Block(..) | TK::Print(..)) { return true } let mut r = false; children(e, &mut |c| r |= has_call(c)); r }

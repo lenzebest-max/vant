@@ -1,0 +1,26 @@
+struct Item { name: str }
+fn eat(own x: Item) {}
+fn grow(mut xs: List[int]) { xs.push(1) }
+fn bad_view() -> view str {
+    let s = "a{1}"
+    s //! E0305
+}
+fn second(a: Item, b: Item) -> Item = b //! E0302
+fn main() {
+    let a = Item("a")
+    eat(a)
+    print(a.name) //! E0301
+    let b = Item("b")
+    for _ in 0..2 { eat(b) } //! E0301
+    var xs = [1, 2]
+    let first = xs[0..1]
+    xs.push(3) //! E0304
+    print("{first}")
+    for x in xs { xs.push(x) } //! E0304
+    grow(xs) //! E0303
+    let ys = [1]
+    ys.push(2) //! E0303
+    let c = Item("c")
+    if xs.len > 1 { eat(c) }
+    print(c.name) //! E0301
+}

@@ -40,7 +40,7 @@ pub fn llvm(m: &Module, target: Target, p: Profile, native: bool, dir: &Path, st
     let s = |p: &PathBuf| p.to_string_lossy().into_owned();
     std::fs::write(&ll, llvm::emit(m, os)).map_err(|e| e.to_string())?;
     let t0 = Instant::now();
-    let lvl = match p { Profile::Dev => "-O1", Profile::Size => "-Oz", Profile::Memory => "-Os", _ => "-O3" };
+    let lvl = match p { Profile::Dev => "-O1", Profile::Size | Profile::Memory => "-O2", _ => "-O3" };
     let cpu = if native { "-mcpu=native" } else { "-mcpu=x86-64-v2" };
     tool("opt", &[lvl, cpu, &s(&ll), "-o", &s(&bc)])?;
     let t1 = Instant::now();
@@ -53,6 +53,6 @@ pub fn llvm(m: &Module, target: Target, p: Profile, native: bool, dir: &Path, st
     let t2 = Instant::now();
     let obj = std::fs::read(&ob).map_err(|e| e.to_string())?;
     let (exe, syms) = if target == Target::Linux { link::elf(&obj, "_start")? } else { link::pe(&obj, "_start", &libs(m), gui)? };
-    for f in [&ll, &bc, &ob] { let _ = std::fs::remove_file(f); }
+    if std::env::var_os("VANT_KEEP").is_none() { for f in [&ll, &bc, &ob] { let _ = std::fs::remove_file(f); } }
     Ok(Out { exe, syms, times: Times { opt: (t1 - t0).as_secs_f64(), llc: (t2 - t1).as_secs_f64(), link: t2.elapsed().as_secs_f64() } })
 }

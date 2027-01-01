@@ -1577,7 +1577,7 @@ fn rt_pad(text: str, width: int, align: int, zero: bool, mut out: str) {
         let signed = text.len > 0 and text[0] == '-'
         if signed { out.append_byte('-') }
         for _ in 0..gap { out.append_byte('0') }
-        out.append(if signed { text[1..] } else { text[0..] })
+        out.append(text[signed as int..])
         return
     }
     let left = if align == '<' { 0 } else if align == '^' { gap / 2 } else { gap }

@@ -1,0 +1,7 @@
+fn main() {
+    var xs = [5, 3]
+    print("a {xs.len}")
+    xs.push(100)
+    print("b")
+    print("{xs}")
+}

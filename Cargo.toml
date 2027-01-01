@@ -12,3 +12,12 @@ strip = true
 [profile.dev]
 opt-level = 1
 debug = 1
+
+# Quick rebuilds while working on the compiler: `cargo build --profile fast`.
+[profile.fast]
+inherits = "release"
+lto = false
+opt-level = 1
+codegen-units = 16
+incremental = true
+strip = false

@@ -195,11 +195,12 @@ impl Ck {
         let mut pre = vec![];
         for r in &decl.requires { let t = self.check_assert(r, "requires"); pre.push(t) }
         let b = decl.body.clone().unwrap_or(Block { stmts: vec![], span: decl.span });
+        let b = if it.ret_view { push_return_block(b) } else { b };
         let end = Span { start: b.span.end.saturating_sub(1), ..b.span };
         let want = if it.ret == UNIT { Ex::Discard } else if it.ret_view { Ex::Any } else { Ex::Ty(it.ret) };
         // `()!` functions may simply end.
         let want = if self.as_res(it.ret) == Some(UNIT) { Ex::Any } else { want };
-        let tail = self.block(&b, want);
+        let tail = if it.ret_view { self.block(&b, want) } else { self.value_block(&b, want) };
         let body = self.finish_return(tail, end);
         let body = TE::new(TK::Block(pre, Some(Box::new(body))), NEVER, b.span);
         let cx = std::mem::replace(&mut self.cx, save);
@@ -324,6 +325,15 @@ impl Ck {
             }
             SK::Assert(e) => self.check_assert(e, "assertion"),
             SK::Let { mutable, pat, ty, init, els } => self.let_(*mutable, pat, ty.as_ref(), init, els.as_ref(), s.span),
+            SK::Assign(Expr { kind: EK::Tuple(ls), span: ts }, None, r) => {
+                // `(a, b) = (b, a)`: evaluate everything first, then assign one by one.
+                let n = self.cx.locals.len();
+                let names: Vec<String> = (0..ls.len()).map(|i| format!("$a{n}_{i}")).collect();
+                let pat = Pat { kind: PK::Tuple(names.iter().map(|n| Pat { kind: PK::Bind(n.clone()), span: *ts }).collect()), span: *ts };
+                let mut v = vec![Stmt { kind: SK::Let { mutable: false, pat, ty: None, init: r.clone(), els: None }, span: s.span }];
+                for (l, n) in ls.iter().zip(&names) { v.push(Stmt { kind: SK::Assign(l.clone(), None, Expr { kind: EK::Ident(n.clone()), span: l.span }), span: l.span }) }
+                TS::Expr(self.block(&Block { stmts: v, span: s.span }, Ex::Discard))
+            }
             SK::Assign(l, op, r) => self.assign(l, *op, r, s.span),
             SK::While(c, b) => {
                 self.cx.scopes.push(vec![]);
@@ -353,7 +363,7 @@ impl Ck {
         let t = match want { Some(w) => self.coerce(t, w), None => t };
         match &pat.kind {
             PK::Bind(n) => {
-                if t.ty == UNIT && !n.starts_with('_') { self.err(Diag::new("E0202", init.span, "this expression has no value to bind")) }
+                if t.ty == UNIT && !n.starts_with('_') && self.cx.subst.0.is_empty() { self.err(Diag::new("E0202", init.span, "this expression has no value to bind")) }
                 if t.ty == NEVER { return TS::Expr(t) }
                 if matches!(&*t.ty.k(), TyK::Closure(_)) { self.err(Diag::new("E0211", init.span, "closures are passed directly to functions; they cannot be stored in variables yet").note("declare a named `fn` instead")) }
                 // Binding a whole variable moves it; binding a part of one, or a view, borrows it.
@@ -475,15 +485,17 @@ impl Ck {
                 let l = self.local(&iv, INT, true, LK::Owned, s);
                 pre.push(TS::Let(l, z));
                 let c = format!("$c{n}");
+                let at = index.as_ref().map(|(n, sp)| st(SK::Let { mutable: false, pat: Pat { kind: PK::Bind(n.clone()), span: *sp }, ty: None, init: id(&iv, s), els: None }));
                 (Cond::E(ex(EK::Bin(BinOp::Lt, Box::new(id(&iv, s)), Box::new(ex(EK::Field(Box::new(id(&src, s)), "len".into(), s), s))), s)),
-                 vec![st(SK::Let { mutable: false, pat: Pat { kind: PK::Bind(c.clone()), span: s }, ty: None, init: call(&src, "char_at", vec![arg(id(&iv, s))]), els: None }),
+                 at.into_iter().chain([st(SK::Let { mutable: false, pat: Pat { kind: PK::Bind(c.clone()), span: s }, ty: None, init: call(&src, "char_at", vec![arg(id(&iv, s))]), els: None }),
                       st(SK::Assign(id(&iv, s), Some(BinOp::Add), call(&c, "utf8_len", vec![]))),
-                      st(SK::Let { mutable: false, pat: pat.clone(), ty: None, init: id(&c, s), els: None })])
+                      st(SK::Let { mutable: false, pat: pat.clone(), ty: None, init: id(&c, s), els: None })]).collect())
             } else if self.find_method(lty, "next").is_some() {
                 (Cond::Let(Pat { span: pat.span, kind: PK::Variant("some".into(), vec![pat.clone()]) }, Conv::Borrow, call(&src, "next", vec![])), vec![])
             } else { let t = self.ty_s(lty); self.cx.scopes.pop(); return Some(TS::Expr(self.e(Diag::new("E0202", s, format!("`{t}` cannot be iterated")).note("loops accept ranges, List, Array, Map, Set, str, and types with a method `next(mut self) -> T?`")))) };
             let mut b = step; 
-            if let Some((n, sp)) = index { // `for i, c in text`
+            // For text, the index is the byte position of the character, so `text[i..]` works.
+            if let (Some((n, sp)), true) = (index, lty != self.str_()) {
                 let z = self.check(&ex(EK::Int(0), s), Ex::Ty(INT));
                 let cn = format!("$n{}", self.cx.locals.len());
                 let l = self.local(&cn, INT, true, LK::Owned, s);
@@ -600,7 +612,11 @@ impl Ck {
         t
     }
     fn pair(&mut self, a: &Expr, b: &Expr, want: Ex) -> (TE, TE) {
-        let (a, b) = if literal(a) && !literal(b) { let b = self.check(b, want); let b = self.unref(b); (self.check(a, Ex::Ty(b.ty)), b) } else { let a = self.check(a, want); let a = self.unref(a); let b = self.check(b, Ex::Ty(a.ty)); (a, self.unref(b)) };
+        let (a, b) = if literal(a) && !literal(b) { let b = self.check(b, want); let b = self.unref(b); (self.check(a, Ex::Ty(b.ty)), b) } else { let a = self.check(a, want); let a = self.unref(a); return self.pair_with(a, b) };
+        self.same_type(a, b)
+    }
+    fn pair_with(&mut self, a: TE, b: &Expr) -> (TE, TE) { let b = self.check(b, Ex::Ty(a.ty)); let b = self.unref(b); self.same_type(a, b) }
+    fn same_type(&mut self, a: TE, b: TE) -> (TE, TE) {
         if a.ty == b.ty || a.ty == ERR || b.ty == ERR { return (a, b) }
         // Widen whichever side can be widened without loss.
         let fits = |x: Ty, y: Ty| match (x.int(), y.int()) { (Some((p, s)), Some((q, t))) => (s == t && p < q) || (!s && t && p < q), _ => x == F32 && y == F64 };
@@ -838,6 +854,7 @@ impl Ck {
                 let Some(x) = x else {
                     return match ret { Some(r) if r != UNIT => { if self.as_res(r) == Some(UNIT) { let u = te(TK::Unit, UNIT); return te(TK::Return(Some(Box::new(te(TK::Variant(0, vec![u]), r)))), NEVER) } let n = self.ty_s(r); self.e(Diag::new("E0202", s, format!("this function must return `{n}`"))) } _ => te(TK::Return(None), NEVER) }
                 };
+                if self.cx.ret_view && self.cx.closures.is_empty() && matches!(x.kind, EK::If(_, _, Some(_)) | EK::Match(..) | EK::Block(_) | EK::Unsafe(_)) { let y = push_return((**x).clone()); return self.check(&y, Ex::Any) }
                 let t = self.check(x, ret.map_or(Ex::Any, Ex::Ty));
                 if t.ty == NEVER || t.ty == ERR { return t }
                 match ret {
@@ -869,16 +886,20 @@ impl Ck {
             let r = if r.ty == ty { r } else { TE::new(TK::Cast(Box::new(r)), ty, rs) };
             return TE::new(TK::Bin(op, Box::new(l), Box::new(r)), ty, s);
         }
-        let (l, r) = self.pair(a, b, w);
+        // Operators on user types call a method of the matching name, which decides the right-hand type.
+        let m = match op { BinOp::Add => "add", BinOp::Sub => "sub", BinOp::Mul => "mul", BinOp::Div => "div", BinOp::Rem => "rem", _ => "" };
+        let (l, r) = if m != "" && !literal(a) {
+            let l = self.check(a, w); let l = self.unref(l);
+            if l.ty != self.str_() && !l.ty.is_num() && self.find_method(l.ty, m).is_some() { return self.method(l, m, &[arg(b.clone())], want, s, s) }
+            self.pair_with(l, b)
+        } else { self.pair(a, b, w) };
         if l.ty == ERR || r.ty == ERR { return TE::new(TK::Err, ERR, s) }
         if cmp { return self.compare(op, l, r, s) }
         let ty = l.ty;
         if op == BinOp::Add && ty == self.str_() { return TE::new(TK::Interp(vec![IP::E(l, Spec::default()), IP::E(r, Spec::default())]), ty, s) }
         let bits = matches!(op, BinOp::And | BinOp::Or | BinOp::Xor | BinOp::WAdd | BinOp::WSub | BinOp::WMul);
         if !ty.is_num() || bits && !ty.is_int() {
-            // Operators on user types call a method of the matching name.
-            let m = match op { BinOp::Add => "add", BinOp::Sub => "sub", BinOp::Mul => "mul", BinOp::Div => "div", BinOp::Rem => "rem", _ => "" };
-            if self.find_method(ty, m).is_some() { return self.check(&ex(EK::Call(Box::new(ex(EK::Field(Box::new(a.clone()), m.into(), s), s)), vec![arg(b.clone())]), s), want) }
+            if m != "" && self.find_method(ty, m).is_some() { return self.check(&ex(EK::Call(Box::new(ex(EK::Field(Box::new(a.clone()), m.into(), s), s)), vec![arg(b.clone())]), s), want) }
             let t = self.ty_s(ty); return self.e(Diag::new("E0202", s, format!("`{t}` does not support this operator")))
         }
         TE::new(TK::Bin(op, Box::new(l), Box::new(r)), ty, s)
@@ -1033,4 +1054,23 @@ impl Ck {
             _ => None,
         }
     }
+}
+
+/// Views cannot be stored in a temporary owner, so `if` and `match` in tail
+/// position of a function that returns a view return from each branch.
+fn push_return(e: Expr) -> Expr {
+    let span = e.span;
+    let kind = match e.kind {
+        EK::If(c, a, Some(b)) => EK::If(c, push_return_block(a), Some(Box::new(push_return(*b)))),
+        EK::Match(c, x, arms) => EK::Match(c, x, arms.into_iter().map(|mut a| { a.body = push_return(a.body); a }).collect()),
+        EK::Block(b) => EK::Block(push_return_block(b)),
+        EK::Unsafe(b) => EK::Unsafe(push_return_block(b)),
+        k @ (EK::Return(_) | EK::Fail(_) | EK::Break | EK::Continue) => k,
+        k => EK::Return(Some(Box::new(Expr { kind: k, span }))),
+    };
+    Expr { kind, span }
+}
+fn push_return_block(mut b: Block) -> Block {
+    if let Some(Stmt { kind: SK::Expr(e), .. }) = b.stmts.last_mut() { let x = std::mem::replace(e, Expr { kind: EK::None, span: e.span }); *e = push_return(x) }
+    b
 }

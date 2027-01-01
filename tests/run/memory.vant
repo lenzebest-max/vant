@@ -1,0 +1,91 @@
+struct Noisy { name: str }
+impl Noisy {
+    fn drop(mut self) { print("drop {self.name}") }
+}
+fn make(n: str) -> Noisy = Noisy(name: n.copy())
+fn consume(own x: Noisy) { print("consume {x.name}") }
+fn choose(a: bool) -> Noisy {
+    let x = make("x")
+    let y = make("y")
+    if a { return x }
+    y
+}
+fn maybe(f: bool) -> int! {
+    let n = make("guard")
+    if f { fail "early" }
+    n.name.len
+}
+struct Node {
+    value: int
+    next: Node? = none
+}
+fn build(n: int) -> Node? {
+    var head: Node? = none
+    for i in 0..n { head = Node(value: i, next: head) }
+    head
+}
+fn main() {
+    let a = make("a")
+    {
+        let b = make("b")
+        print("inner {b.name}")
+    }
+    consume(make("c"))
+    let d = make("d")
+    consume(d)
+    let e = choose(true)
+    print("got {e.name}")
+    let f = choose(false)
+    print("got {f.name}")
+    var g = make("g1")
+    g = make("g2")
+    print("{maybe(true).error_text()} {maybe(false)!}")
+    var xs = [make("l1"), make("l2"), make("l3")]
+    let taken = xs.remove(1)
+    print("took {taken.name} left {xs.len}")
+    xs.clear()
+    print("cleared")
+    var t = (make("t1"), 5)
+    print("{t.1}")
+    let shared = Shared.new(make("s"))
+    let s2 = shared.copy()
+    print("{shared.owners()} {s2.get().name}")
+    var list = build(5)
+    var sum = 0
+    var cur = take(mut list)
+    while let n = cur {
+        sum += n.value
+        cur = none
+    }
+    print("{sum}")
+    print("end {a.name} {t.0.name}")
+}
+//= inner b
+//= drop b
+//= consume c
+//= drop c
+//= consume d
+//= drop d
+//= drop y
+//= got x
+//= drop x
+//= got y
+//= drop g1
+//= drop guard
+//= drop guard
+//= early 5
+//= took l2 left 2
+//= drop l1
+//= drop l3
+//= cleared
+//= 5
+//= 2 s
+//= 4
+//= end a t1
+//= drop s
+//= drop t1
+//= drop l2
+//= drop g2
+//= drop y
+//= drop x
+//= drop a

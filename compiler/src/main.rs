@@ -18,7 +18,7 @@ fn real() {
     let m = l.lower(Opts { checks: p.checks(), tests: false, wasm: false, memprof: false });
     for d in l.ck.diags.iter().filter(|d| !d.warning).take(30) { eprintln!("{}", l.ck.src.render(d, false)) }
     if l.failed() { exit(1) }
-    let out = match build::llvm(&m, Target::Windows, p, false, &dir.join("out"), "t", false, a.iter().any(|x| x == "--asm")) { Ok(o) => o, Err(e) => { eprintln!("{e}"); exit(1) } };
+    let out = match build::llvm(&m, Target::Windows, p, false, &dir.join("out"), &file.file_stem().unwrap().to_string_lossy(), false, a.iter().any(|x| x == "--asm")) { Ok(o) => o, Err(e) => { eprintln!("{e}"); exit(1) } };
     let exe = dir.join("out").join(file.with_extension("exe").file_name().unwrap());
     std::fs::write(&exe, &out.exe).unwrap();
     let r = std::process::Command::new(&exe).args(a.iter().skip(2).filter(|x| !x.starts_with("--"))).status().unwrap();

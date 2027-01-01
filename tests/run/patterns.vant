@@ -1,0 +1,98 @@
+enum Expr {
+    num(value: int)
+    add(a: Expr, b: Expr)
+    mul(a: Expr, b: Expr)
+    neg(e: Expr)
+    name(text: str)
+}
+impl Expr {
+    fn eval(self, env: Map[str, int]) -> int! {
+        match self {
+            .num(n) => n
+            .add(a, b) => a.eval(env)? + b.eval(env)?
+            .mul(a, b) => a.eval(env)? * b.eval(env)?
+            .neg(e) => 0 - e.eval(env)?
+            .name(t) => match env.get(t) {
+                .some(v) => v
+                .none => fail "unknown name `{t}`"
+            }
+        }
+    }
+}
+fn simplify(own e: Expr) -> Expr {
+    match move e {
+        .mul(.num(0), _) | .mul(_, .num(0)) => .num(0)
+        .add(.num(a), .num(b)) => .num(a + b)
+        .neg(.neg(x)) => simplify(x)
+        other => other
+    }
+}
+fn kind(n: int) -> str {
+    match n {
+        0 => "zero"
+        1 | 2 | 3 => "small"
+        4..=9 => "digit"
+        x if x < 0 => "negative"
+        _ => "big"
+    }
+}
+fn grade(c: char) -> str {
+    match c {
+        'a'..='z' => "lower"
+        'A'..='Z' => "upper"
+        _ => "other"
+    }
+}
+fn first_word(s: str) -> str? {
+    let w = s.words()
+    let f = w.first() else { return none }
+    f.copy()
+}
+fn main() {
+    let e = Expr.add(.num(2), .mul(.name("x"), .neg(.num(3))))
+    print("{e.eval(["x": 5])!}")
+    print("{e.eval([:]).error_text()}")
+    print("{simplify(.mul(.name("y"), .num(0)))} {simplify(.neg(.neg(.num(7))))} {simplify(.add(.num(1), .num(2)))} {simplify(.name("q"))}")
+    for n in [0, 2, 7, -4, 50] { write("{kind(n)} ") }
+    print("{grade('q')} {grade('Q')} {grade('é')}")
+    print("{first_word("hello big world")} {first_word("  ")}")
+    match ("a", 3) {
+        ("a", n) if n > 5 => print("no")
+        ("a", 3) => print("yes")
+        _ => print("other")
+    }
+    var items = [Expr.num(1), .name("z")]
+    for mut it in items {
+        match mut it {
+            .num(n) => n += 41
+            .name(t) => t.append("!")
+            _ => {}
+        }
+    }
+    print("{items}")
+    let cmd = "stop"
+    match cmd {
+        "go" => print("going")
+        "stop" | "halt" => print("stopping")
+        _ => print("?")
+    }
+    var stack = [1, 2, 3]
+    while let x = stack.pop() { write("{x};") }
+    print("")
+    var best: int? = none
+    for x in [3, 9, 4] {
+        if let b = best { if x <= b { continue } }
+        best = x
+    }
+    print("{best} {best ?? 0} {best!}")
+}
+//= -13
+//= unknown name `x`
+//= num(0) num(7) num(3) name("q")
+//= zero small digit negative big lower upper other
+//= hello none
+//= yes
+//= [num(42), name("z!")]
+//= stopping
+//= 3;2;1;
+//= 9 9 9

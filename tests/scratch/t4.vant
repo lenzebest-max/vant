@@ -1,0 +1,5 @@
+fn apply(x: int, f: fn(int) -> int) -> int = f(x)
+fn main() {
+    let k = 10
+    print("{apply(4, |x| x * k)}")
+}

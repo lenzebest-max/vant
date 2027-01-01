@@ -1,0 +1,21 @@
+enum Light { red, green, blue }
+struct Pt { x: int, y: int }
+fn f(a: int) -> str = "{a}"
+fn risky() -> int! { fail "x" }
+fn main() {
+    let a: int = "text" //! E0202
+    let b = f("x") //! E0202
+    let c = f(1, 2) //! E0204
+    let d = nothing //! E0201
+    let p = Pt(x: 1) //! E0204
+    print("{p.z}") //! E0203
+    let l = Light.green
+    match l { //! E0206
+        .red => print("r")
+        .green => print("g")
+    }
+    risky() //! E0207
+    if 1 { print("no") } //! E0202
+    let q: u8 = 300 //! E0202
+    print("{1 + "a"}") //! E0202
+}

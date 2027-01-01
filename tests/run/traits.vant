@@ -1,0 +1,74 @@
+trait Area {
+    fn area(self) -> f64
+    fn describe(self) -> str = "area {self.area():.1}"
+}
+struct Square { side: f64 }
+struct Disc { r: f64 }
+impl Area for Square {
+    fn area(self) -> f64 = self.side * self.side
+}
+impl Area for Disc {
+    fn area(self) -> f64 = PI * self.r * self.r
+    fn describe(self) -> str = "disc {self.area():.2}"
+}
+fn total[T: Area](xs: List[T]) -> f64 {
+    var t = 0.0
+    for x in xs { t += x.area() }
+    t
+}
+struct Vec2 {
+    x: f64
+    y: f64
+}
+impl Vec2 {
+    fn add(self, o: Vec2) -> Vec2 = Vec2(self.x + o.x, self.y + o.y)
+    fn mul(self, k: f64) -> Vec2 = Vec2(self.x * k, self.y * k)
+    fn show(self) -> str = "<{self.x}, {self.y}>"
+}
+struct Countdown { n: int }
+impl Countdown {
+    fn next(mut self) -> int? {
+        if self.n == 0 { return none }
+        self.n -= 1
+        .some(self.n + 1)
+    }
+}
+struct Stack[T] { items: List[T] = [] }
+impl Stack[T] {
+    fn push(mut self, own x: T) { self.items.push(x) }
+    fn pop(mut self) -> T? = self.items.pop()
+    fn size(self) -> int = self.items.len
+}
+struct Version { major: int, minor: int }
+impl Version {
+    fn less(self, o: Version) -> bool = (self.major, self.minor) < (o.major, o.minor)
+}
+fn pair(own a: A, own b: B) -> (A, B) = (a, b)
+fn main() {
+    let s = Square(side: 3.0)
+    print(s.describe())
+    print(Disc(r: 1.0).describe())
+    print("{total([Square(1.0), Square(2.0)])}")
+    print("{Vec2(1.0, 2.0) + Vec2(0.5, 0.5) * 2.0}")
+    for n in Countdown(n: 3) { write("{n} ") }
+    print("liftoff")
+    var st = Stack[str]()
+    st.push("a")
+    st.push("b")
+    print("{st.pop()} {st.size()} {st.pop()} {st.pop()}")
+    var vs = [Version(2, 1), Version(1, 9), Version(1, 2)]
+    vs.sort()
+    print("{vs}")
+    let (a, b) = pair("x", 3)
+    print("{a} {b} {pair(1, 2.5)}")
+    print("{max(3, 4)} {min("b", "a")} {max(Version(1, 0), Version(1, 1))}")
+}
+//= area 9.0
+//= disc 3.14
+//= 5.0
+//= <2.0, 3.0>
+//= 3 2 1 liftoff
+//= b 1 a none
+//= [Version(major: 1, minor: 2), Version(major: 1, minor: 9), Version(major: 2, minor: 1)]
+//= x 3 (1, 2.5)
+//= 4 a Version(major: 1, minor: 1)

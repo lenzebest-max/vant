@@ -63,7 +63,8 @@ impl<'a> Lexer<'a> {
             // A line that starts with `.name` or `??` continues the previous statement.
             if (c == b'.' && self.s.get(self.i + 1).is_some_and(|c| c.is_ascii_lowercase()) || c == b'?' && self.s.get(self.i + 1) == Some(&b'?')) && matches!(out.last(), Some(Token { t: T::Nl, .. })) {
                 // `.variant` at the start of a match arm is a pattern; the parser needs the newline there.
-                let chain = c == b'?' || !self.line_has_arrow(a, end);
+                // `.variant` values also start with a dot, so only a deeper indented line continues.
+                let chain = c == b'?' || !self.line_has_arrow(a, end) && self.indent(a) > self.indent(Self::statement(out_without_nl(&out)));
                 if chain { out.pop(); }
             }
             if c.is_ascii_digit() { let t = self.number(end); out.push(Token { t, span: self.sp(a) }); continue }
@@ -104,6 +105,17 @@ impl<'a> Lexer<'a> {
         out
     }
 
+    /// Column of the first visible character on the line of `at`.
+    fn indent(&self, at: usize) -> usize {
+        let st = self.s[..at].iter().rposition(|c| *c == b'\n').map_or(0, |i| i + 1);
+        self.s[st..].iter().take_while(|c| **c == b' ' || **c == b'\t').count()
+    }
+    /// Where the statement that ends with the last token starts.
+    fn statement(t: &[Token]) -> usize {
+        let i = t.iter().rposition(|t| matches!(t.t, T::Nl | T::Doc(_) | T::P("{"))).map_or(0, |i| i + 1);
+        t.get(i).or(t.last()).map_or(0, |t| t.span.start as usize)
+    }
+    fn skip_indent(&mut self, n: usize) { let mut k = 0; while k < n && matches!(self.s.get(self.i), Some(b' ' | b'\t')) { self.i += 1; k += 1 } }
     fn line_has_arrow(&self, a: usize, end: usize) -> bool {
         // Only a top-level `=>` marks a match arm: closures use `|x|`, so this is unambiguous.
         let mut i = a; let mut q = false;
@@ -172,6 +184,15 @@ impl<'a> Lexer<'a> {
         self.i += q.len();
         if triple && self.s.get(self.i) == Some(&b'\r') { self.i += 1 }
         if triple && self.s.get(self.i) == Some(&b'\n') { self.i += 1 }
+        // Lines of a `"""` text are indented relative to its closing quotes.
+        let mut strip = 0;
+        if triple {
+            if let Some(e) = (self.i..end).find(|&j| self.s[j..end].starts_with(q) && self.s[j - 1] != b'\\') {
+                let l = self.s[..e].iter().rposition(|c| *c == b'\n').map_or(0, |x| x + 1);
+                if l > a && self.s[l..e].iter().all(|c| *c == b' ' || *c == b'\t') { strip = e - l }
+            }
+            self.skip_indent(strip);
+        }
         let mut parts = vec![];
         let mut cur: Vec<u8> = vec![];
         loop {
@@ -179,7 +200,14 @@ impl<'a> Lexer<'a> {
             if self.s[self.i..end].starts_with(q) { self.i += q.len(); break }
             let c = self.s[self.i];
             if c == b'\r' { self.i += 1; continue }
+            if triple && c == b'\n' {
+                self.i += 1; self.skip_indent(strip);
+                // The line break before the closing quotes is not part of the text.
+                if !self.s[self.i..end].starts_with(q) { cur.push(c) }
+                continue;
+            }
             if raw { cur.push(c); self.i += 1; continue }
+            if (c == b'{' || c == b'}') && self.s.get(self.i + 1) == Some(&c) { cur.push(c); self.i += 2; continue }
             if c == b'{' {
                 let b = self.i;
                 self.i += 1;
@@ -219,3 +247,4 @@ impl<'a> Lexer<'a> {
         T::Str(parts)
     }
 }
+fn out_without_nl(t: &[Token]) -> &[Token] { &t[..t.len() - 1] }

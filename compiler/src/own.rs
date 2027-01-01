@@ -19,7 +19,7 @@ struct Own<'a> {
     ck: &'a mut Ck, locals: &'a [Local], inst: u32,
     pos: u32, uses: HashMap<LocalId, Vec<u32>>, decl: HashMap<LocalId, u32>, srcs: HashMap<LocalId, Vec<Path>>,
     events: Vec<Event>, loops: Vec<(u32, u32)>, groups: Vec<Vec<(u32, u32)>>,
-    held: Vec<(Vec<Path>, Span)>, st: State, breaks: Vec<Vec<State>>, conts: Vec<Vec<State>>, quiet: bool, in_closure: u32,
+    held: Vec<(Vec<Path>, Span, Option<u32>)>, st: State, breaks: Vec<Vec<State>>, conts: Vec<Vec<State>>, quiet: bool, in_closure: u32,
 }
 
 pub fn check(ck: &mut Ck, inst: u32, f: &Rc<TFn>) {
@@ -99,7 +99,9 @@ impl<'a> Own<'a> {
     }
     fn event(&mut self, paths: Vec<Path>, span: Span, what: &'static str) {
         if self.st.dead { return }
-        for (h, s) in self.held.clone() {
+        for (h, s, start) in self.held.clone() {
+            // `for mut x in xs` may change elements through `x`, but not the list itself.
+            if start.is_some_and(|st| paths.iter().any(|p| self.decl.get(&p.root).is_some_and(|d| *d > st) && self.locals[p.root as usize].kind == LK::MutRef)) { continue }
             if let Some(p) = paths.iter().find(|p| h.iter().any(|h| overlap(p, h))) {
                 let n = self.locals[p.root as usize].name.clone();
                 self.err(Diag::new("E0304", span, format!("`{n}` is {what} while a loop is iterating over it")).note_at(s, "the loop borrows it here").note("collect the changes and apply them after the loop, or loop over indices"));
@@ -320,7 +322,7 @@ impl<'a> Own<'a> {
                 let mut all = ps.clone();
                 let p2 = second.as_ref().map(|s| self.view_paths(&s.1));
                 if let Some(p) = &p2 { all.extend(p.clone()) }
-                self.held.push((all, list.span));
+                self.held.push((all, list.span, (*conv == Conv::Mut).then_some(self.pos)));
                 self.looped(&mut |o| { o.bind_pat(pat, &ps); if let Some((p, _)) = second { o.bind_pat(p, p2.as_ref().unwrap()) } o.ex(body) });
                 self.held.pop();
             }

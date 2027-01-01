@@ -1,0 +1,6 @@
+fn main() {
+    let x = 1; //! E0101
+    if x == 1 && x == 2 { print("a") } //! E0102
+    let mut y = 2 //! E0102
+    print("{y}")
+}

@@ -1,0 +1,56 @@
+struct Item { id: int, name: str }
+fn main() {
+    var m: Map[int, str] = [:]
+    for i in 0..200 { m[i * 37] = "v{i}" }
+    print("{m.len} {m[37]} {m.get(38)} {m.has(74)} {m.get(74)!}")
+    for i in 0..200 { if i % 3 != 0 { let _ = m.remove(i * 37) } }
+    print("{m.len} {m.has(37)} {m[111]}")
+    var ok = true
+    for i in 0..200 { if m.has(i * 37) != (i % 3 == 0) { ok = false } }
+    print("{ok}")
+    var s: Set[str] = Set()
+    for w in "a b a c b a".words() { s.add(w.copy()) }
+    print("{s} {s.len} {s.has("c")} {s.has("z")}")
+    print("{s.remove("a")} {s.remove("a")} {s.len}")
+    var groups: Map[bool, List[int]] = [:]
+    for i in 1..=6 { groups[i % 2 == 0].push(i) }
+    print("{groups}")
+    var people = [Item(3, "c"), Item(1, "a"), Item(2, "b")]
+    people.sort_by(|a, b| a.id < b.id)
+    print("{people.map(|p| p.name.copy())} {people.find(|p| p.name == "b")}")
+    people.retain(|p| p.id != 2)
+    print("{people}")
+    for mut p in people { p.id *= 100 }
+    print("{people[0].id} {people.last()!.id}")
+    var xs = [1, 2, 3]
+    xs.insert(1, 99)
+    xs.extend([7, 8])
+    xs.swap(0, 5)
+    xs.reverse()
+    print("{xs} {xs.pop()} {xs.swap_remove(0)} {xs} {xs.contains(99)}")
+    let nested = ["x": ["y": 1], "z": [:]]
+    print("{nested} {nested["x"]["y"]}")
+    print("{[1, 2] == [1, 2]} {["a": 1, "b": 2] == ["b": 2, "a": 1]} {(1, "a") < (1, "b")}")
+    let keyed: Map[(int, str), f64] = [(1, "a"): 1.5]
+    print("{keyed[(1, "a")]}")
+    for i, c in "añb" { write("{i}{c} ") }
+    print("")
+    var total = 0
+    for x in xs[1..3] { total += x }
+    print("{total}")
+}
+//= 200 v1 none true v2
+//= 67 false v3
+//= true
+//= ["a", "b", "c"] 3 true false
+//= true false 2
+//= [false: [1, 3, 5], true: [2, 4, 6]]
+//= ["a", "b", "c"] 1
+//= [Item(id: 1, name: "a"), Item(id: 3, name: "c")]
+//= 100 300
+//= [1, 7, 3, 2, 99, 8] 8 1 [99, 7, 3, 2] true
+//= ["x": ["y": 1], "z": [:]] 1
+//= true true true
+//= 1.5
+//= 0a 1ñ 3b 
+//= 10
