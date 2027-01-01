@@ -16,7 +16,7 @@ pub fn llvm_dir() -> Option<PathBuf> {
     if let Some(p) = std::env::var_os("VANT_LLVM") { if let Some(p) = ok(p.into()) { return Some(p) } }
     if let Ok(e) = std::env::current_exe() { if let Some(p) = e.parent().and_then(|d| ok(d.join("llvm"))) { return Some(p) } }
     let cache = std::env::temp_dir().join("vant-llvm-path");
-    if let Ok(s) = std::fs::read_to_string(&cache) { if let Some(p) = ok(s.trim().into()) { return Some(p) } }
+    if cfg!(windows) { if let Ok(s) = std::fs::read_to_string(&cache) { if let Some(p) = ok(s.trim().into()) { return Some(p) } } }
     if let Some(p) = std::env::var_os("PATH").and_then(|v| std::env::split_paths(&v).find_map(|d| ok(d))) { return Some(p) }
     let out = Command::new("rustc").arg("--print").arg("sysroot").output().ok()?;
     let root = PathBuf::from(String::from_utf8_lossy(&out.stdout).trim().to_string());

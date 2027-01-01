@@ -7,3 +7,4 @@ out/
 site/dist/
 site/build/
 tests/scratch/
+dist/
