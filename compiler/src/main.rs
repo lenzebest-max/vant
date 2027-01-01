@@ -154,7 +154,7 @@ pub fn make(a: &Args, u: &Unit, l: &mut Loaded, p: Profile, h: How) -> Result<Bu
     let m = l.lower(Opts { checks: p.checks(), tests: h.tests, wasm: tg == Target::Wasm, memprof: h.memprof });
     if l.failed() { show(l, a.has("json")); exit(1) }
     let gui = a.has("window") || u.proj.as_ref().is_some_and(|p| p.gui);
-    let (bytes, syms) = if tg == Target::Wasm { die("the wasm target is not ready yet") } else if use_llvm { let o = build::llvm(&m, tg, p, a.has("native"), &dir, &u.name, gui, a.has("asm"))?; (o.exe, o.syms) } else { clif::compile(&m, tg, gui)? };
+    let (bytes, syms) = if tg == Target::Wasm { (vantc::wasm::emit(&m)?, vec![]) } else if use_llvm { let o = build::llvm(&m, tg, p, a.has("native"), &dir, &u.name, gui, a.has("asm"))?; (o.exe, o.syms) } else { clif::compile(&m, tg, gui)? };
     fs::create_dir_all(exe.parent().unwrap_or(Path::new("."))).and_then(|_| fs::create_dir_all(&dir)).map_err(|e| format!("cannot create {}: {e}", dir.display()))?;
     fs::write(&exe, &bytes).map_err(|e| format!("cannot write {}: {e} (is the program still running?)", exe.display()))?;
     #[cfg(unix)] { use std::os::unix::fs::PermissionsExt; let _ = fs::set_permissions(&exe, fs::Permissions::from_mode(0o755)); }

@@ -7,6 +7,7 @@ pub enum Target { Windows, Linux, Wasm }
 pub const STD: &[(&str, &str)] = &[
     ("core", include_str!("../../std/core.vant")),
     ("os_windows", include_str!("../../std/os_windows.vant")),
+    ("os_wasm", include_str!("../../std/os_wasm.vant")),
 ];
 pub fn std_source(n: &str) -> Option<&'static str> { STD.iter().find(|s| s.0 == n).map(|s| s.1) }
 

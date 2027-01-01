@@ -1,0 +1,65 @@
+//  Browser services. The page provides the functions in `env`; see web/vant.js.
+
+extern "env" {
+    fn env_write(stream: int, data: int, count: int)
+    fn env_now() -> f64
+    fn env_wall() -> f64
+    fn env_exit(code: int)
+}
+
+// Large blocks come in powers of two; free ones wait in lists.
+static os_big: Array[int, 48] = [0 repeat 48]
+static os_top: int = 0
+
+fn os_init() -> bool = false
+fn os_exit(code: int) {
+    env_exit(code)
+    __trap()
+}
+fn os_pages(size: int) -> int {
+    if os_top == 0 { os_top = __heap_base() }
+    let at = os_top
+    os_top += size
+    let have = __pages() * 65536
+    if os_top > have and __grow((os_top - have + 65535) / 65536 + 16) < 0 {
+        if __grow((os_top - have + 65535) / 65536) < 0 { os_exit(102) }
+    }
+    at
+}
+fn os_slot(size: int) -> int = 64 - __clz(size - 1)
+fn os_alloc(size: int) -> int {
+    let k = os_slot(size)
+    let p = os_big[k]
+    if p != 0 {
+        os_big[k] = (p as Ptr[int]).load(0)
+        return p
+    }
+    os_pages(1 << k)
+}
+fn os_alloc_zero(size: int) -> int {
+    let p = os_alloc(size)
+    __mem_zero(p, size)
+    p
+}
+fn os_realloc(p: int, old: int, size: int) -> int {
+    if os_slot(old) == os_slot(size) { return p }
+    let q = os_alloc(size)
+    __mem_copy(q, p, if old < size { old } else { size })
+    os_free(p, old)
+    q
+}
+fn os_free(p: int, size: int) {
+    let k = os_slot(size)
+    (p as Ptr[int]).store(0, os_big[k])
+    os_big[k] = p
+}
+fn os_write(stream: int, data: int, count: int) { env_write(stream, data, count) }
+fn os_read_byte() -> int = -1
+fn os_nanos() -> int = (env_now() * 1000000.0) as int
+fn os_wall() -> int = (env_wall() * 1000000.0) as int
+fn os_yield() {}
+fn os_sleep(ms: int) {}
+fn os_args() -> List[str] = ["program"]
+fn os_env(name: str) -> str? = none
+fn os_cores() -> int = 1
+fn os_thread_heap() -> int = __addr(rt_heap0)

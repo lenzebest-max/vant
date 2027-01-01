@@ -25,3 +25,4 @@ pub mod clif;
 pub mod link;
 #[cfg(feature = "native")]
 pub mod llvm;
+pub mod wasm;
