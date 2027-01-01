@@ -1,0 +1,273 @@
+//  Windows services used by the standard library. Only system DLLs, no C runtime.
+
+extern "kernel32.dll" {
+    fn GetStdHandle(id: u32) -> int
+    fn WriteFile(file: int, data: int, count: u32, written: int, overlapped: int) -> i32
+    fn ReadFile(file: int, data: int, count: u32, read: int, overlapped: int) -> i32
+    fn CreateFileW(name: int, access: u32, share: u32, security: int, mode: u32, flags: u32, template: int) -> int
+    fn CloseHandle(handle: int) -> i32
+    fn GetFileSizeEx(file: int, size: int) -> i32
+    fn GetFileType(file: int) -> u32
+    fn ExitProcess(code: u32)
+    fn VirtualAlloc(at: int, size: int, kind: u32, access: u32) -> int
+    fn GetProcessHeap() -> int
+    fn HeapAlloc(heap: int, flags: u32, size: int) -> int
+    fn HeapReAlloc(heap: int, flags: u32, p: int, size: int) -> int
+    fn HeapFree(heap: int, flags: u32, p: int) -> i32
+    fn GetCommandLineW() -> int
+    fn QueryPerformanceCounter(at: int) -> i32
+    fn QueryPerformanceFrequency(at: int) -> i32
+    fn GetSystemTimePreciseAsFileTime(at: int)
+    fn SetConsoleOutputCP(page: u32) -> i32
+    fn GetLastError() -> u32
+    fn Sleep(ms: u32)
+    fn SwitchToThread() -> i32
+    fn TlsAlloc() -> u32
+    fn TlsGetValue(slot: u32) -> int
+    fn TlsSetValue(slot: u32, value: int) -> i32
+    fn CreateThread(security: int, stack: int, start: int, data: int, flags: u32, id: int) -> int
+    fn WaitForSingleObject(handle: int, ms: u32) -> u32
+    fn CreateSemaphoreW(security: int, initial: i32, max: i32, name: int) -> int
+    fn ReleaseSemaphore(handle: int, count: i32, previous: int) -> i32
+    fn GetActiveProcessorCount(group: u16) -> u32
+    fn CreateDirectoryW(name: int, security: int) -> i32
+    fn DeleteFileW(name: int) -> i32
+    fn RemoveDirectoryW(name: int) -> i32
+    fn GetFileAttributesW(name: int) -> u32
+    fn MoveFileExW(from: int, to: int, flags: u32) -> i32
+    fn FindFirstFileW(name: int, data: int) -> int
+    fn FindNextFileW(handle: int, data: int) -> i32
+    fn FindClose(handle: int) -> i32
+    fn GetEnvironmentVariableW(name: int, buffer: int, size: u32) -> u32
+}
+
+static os_freq: int = 0
+static os_tls: int = -1
+static os_in: str = ""
+static os_in_at: int = 0
+
+fn os_init() -> bool {
+    let out = GetStdHandle(0xFFFFFFF5)
+    if GetFileType(out) != 2 { return false }
+    SetConsoleOutputCP(65001)
+    true
+}
+fn os_exit(code: int) { ExitProcess(code as u32) }
+fn os_pages(size: int) -> int {
+    let p = VirtualAlloc(0, size, 0x3000, 4)
+    if p == 0 { os_no_memory() }
+    p
+}
+fn os_no_memory() {
+    let text = "out of memory\n"
+    os_write(2, text.ptr as int, text.len)
+    os_exit(102)
+}
+fn os_alloc(size: int) -> int {
+    let p = HeapAlloc(GetProcessHeap(), 0, size)
+    if p == 0 { os_no_memory() }
+    p
+}
+fn os_alloc_zero(size: int) -> int {
+    let p = HeapAlloc(GetProcessHeap(), 8, size)
+    if p == 0 { os_no_memory() }
+    p
+}
+fn os_realloc(p: int, old: int, size: int) -> int {
+    let q = HeapReAlloc(GetProcessHeap(), 0, p, size)
+    if q == 0 { os_no_memory() }
+    q
+}
+fn os_free(p: int, size: int) { HeapFree(GetProcessHeap(), 0, p) }
+
+fn os_handle(stream: int) -> int = GetStdHandle(if stream == 0 { 0xFFFFFFF6 } else if stream == 1 { 0xFFFFFFF5 } else { 0xFFFFFFF4 })
+fn os_write(stream: int, data: int, count: int) {
+    var at = 0
+    while at < count {
+        var n: u32 = 0
+        let part = (count - at).min(1073741824)
+        if WriteFile(os_handle(stream), data + at, part as u32, __addr(n), 0) == 0 { return }
+        at += n as int
+    }
+}
+fn os_read_byte() -> int {
+    if os_in_at >= os_in.len {
+        os_in.reserve(65536)
+        os_in.len = os_file_read(os_handle(0), os_in.ptr as int, 65536)
+        os_in_at = 0
+        if os_in.len <= 0 {
+            os_in.len = 0
+            return -1
+        }
+    }
+    os_in_at += 1
+    os_in[os_in_at - 1] as int
+}
+fn os_nanos() -> int {
+    if os_freq == 0 { QueryPerformanceFrequency(__addr(os_freq)) }
+    var t = 0
+    QueryPerformanceCounter(__addr(t))
+    t / os_freq * 1000000000 + t % os_freq * 1000000000 / os_freq
+}
+/// Nanoseconds since 1970.
+fn os_wall() -> int {
+    var t = 0
+    GetSystemTimePreciseAsFileTime(__addr(t))
+    (t - 116444736000000000) * 100
+}
+fn os_yield() { SwitchToThread() }
+fn os_sleep(ms: int) { Sleep(ms as u32) }
+
+// Text conversion: Windows uses UTF-16.
+fn os_wide(s: str) -> List[u16] {
+    var r: List[u16] = []
+    r.reserve(s.len + 1)
+    for c in s {
+        let x = c as int
+        if x < 0x10000 {
+            r.push(x as u16)
+        } else {
+            r.push((0xD800 + ((x - 0x10000) >> 10)) as u16)
+            r.push((0xDC00 + ((x - 0x10000) & 1023)) as u16)
+        }
+    }
+    r.push(0)
+    r
+}
+fn os_narrow(at: int) -> str {
+    let p = at as Ptr[u16]
+    var r = ""
+    var i = 0
+    while p.load(i) != 0 {
+        var x = p.load(i) as int
+        if x >= 0xD800 and x < 0xDC00 {
+            i += 1
+            x = 0x10000 + ((x - 0xD800) << 10) + (p.load(i) as int - 0xDC00)
+        }
+        r.append_char(x as char)
+        i += 1
+    }
+    r
+}
+fn os_args() -> List[str] {
+    let line = os_narrow(GetCommandLineW())
+    var r: List[str] = []
+    var i = 0
+    while i < line.len {
+        while i < line.len and line[i] == ' ' { i += 1 }
+        if i >= line.len { break }
+        var word = ""
+        var quoted = false
+        while i < line.len and (quoted or line[i] != ' ') {
+            var slashes = 0
+            while i < line.len and line[i] == '\\' {
+                slashes += 1
+                i += 1
+            }
+            if i < line.len and line[i] == '"' {
+                for _ in 0..slashes / 2 { word.append_byte('\\') }
+                if slashes % 2 == 1 { word.append_byte('"') } else { quoted = not quoted }
+                i += 1
+            } else {
+                for _ in 0..slashes { word.append_byte('\\') }
+                if i < line.len and (quoted or line[i] != ' ') {
+                    word.append_byte(line[i])
+                    i += 1
+                }
+            }
+        }
+        r.push(word)
+    }
+    r
+}
+fn os_error(what: str) -> Error {
+    let code = GetLastError() as int
+    let why = if code == 2 or code == 3 { "not found" } else if code == 5 { "access denied" } else if code == 32 { "in use by another program" } else if code == 80 or code == 183 { "already exists" } else { "system error {code}" }
+    Error("{what}: {why}", code)
+}
+
+// Files. A negative handle means failure.
+fn os_open(path: str, mode: int) -> int {
+    let name = os_wide(path)
+    if mode == 0 { return CreateFileW(name.ptr as int, 0x80000000, 7, 0, 3, 0x8000000, 0) }
+    if mode == 1 { return CreateFileW(name.ptr as int, 0x40000000, 1, 0, 2, 0x80, 0) }
+    CreateFileW(name.ptr as int, 4, 1, 0, 4, 0x80, 0)
+}
+fn os_file_size(file: int) -> int {
+    var n = 0
+    if GetFileSizeEx(file, __addr(n)) == 0 { return -1 }
+    n
+}
+fn os_file_read(file: int, data: int, count: int) -> int {
+    var n: u32 = 0
+    if ReadFile(file, data, count.min(1073741824) as u32, __addr(n), 0) == 0 { return -1 }
+    n as int
+}
+fn os_file_write(file: int, data: int, count: int) -> int {
+    var n: u32 = 0
+    if WriteFile(file, data, count.min(1073741824) as u32, __addr(n), 0) == 0 { return -1 }
+    n as int
+}
+fn os_close(file: int) { CloseHandle(file) }
+fn os_exists(path: str) -> int {
+    let name = os_wide(path)
+    let a = GetFileAttributesW(name.ptr as int)
+    if a == 0xFFFFFFFF { 0 } else if a & 16 != 0 { 2 } else { 1 }
+}
+fn os_make_dir(path: str) -> bool {
+    let name = os_wide(path)
+    CreateDirectoryW(name.ptr as int, 0) != 0
+}
+fn os_remove(path: str, dir: bool) -> bool {
+    let name = os_wide(path)
+    if dir { RemoveDirectoryW(name.ptr as int) != 0 } else { DeleteFileW(name.ptr as int) != 0 }
+}
+fn os_rename(from: str, to: str) -> bool {
+    let a = os_wide(from)
+    let b = os_wide(to)
+    MoveFileExW(a.ptr as int, b.ptr as int, 1) != 0
+}
+fn os_list_dir(path: str) -> List[str]! {
+    let name = os_wide("{path}\\*")
+    var data: Array[int, 80] = [0 repeat 80]
+    let h = FindFirstFileW(name.ptr as int, __addr(data))
+    if h == -1 { fail os_error(path) }
+    var r: List[str] = []
+    while true {
+        let n = os_narrow(__addr(data) + 44)
+        if n != "." and n != ".." { r.push(n) }
+        if FindNextFileW(h, __addr(data)) == 0 { break }
+    }
+    FindClose(h)
+    r.sort()
+    r
+}
+fn os_env(name: str) -> str? {
+    let n = os_wide(name)
+    let size = GetEnvironmentVariableW(n.ptr as int, 0, 0)
+    if size == 0 { return none }
+    var buffer: List[u16] = [0 repeat size as int + 1]
+    GetEnvironmentVariableW(n.ptr as int, buffer.ptr as int, size)
+    os_narrow(buffer.ptr as int)
+}
+
+// Threads.
+fn os_cores() -> int = GetActiveProcessorCount(0xFFFF) as int
+fn os_thread_heap() -> int {
+    let h = TlsGetValue(os_tls as u32)
+    if h != 0 { h } else { __addr(rt_heap0) }
+}
+fn os_threads_on() {
+    if os_tls < 0 { os_tls = TlsAlloc() as int }
+    rt_threads = 1
+}
+/// Start a thread that runs `code(data)`, with its own allocator state.
+fn os_thread_start(code: int, data: int) -> int = CreateThread(0, 0, code, data, 0, 0)
+fn os_thread_init() {
+    let h = os_pages(65536)
+    (h as Ptr[Heap]).at(0).chunk = 65536
+    TlsSetValue(os_tls as u32, h)
+}
+fn os_semaphore() -> int = CreateSemaphoreW(0, 0, 1000000, 0)
+fn os_signal(semaphore: int, count: int) { ReleaseSemaphore(semaphore, count as i32, 0) }
+fn os_wait(handle: int) { WaitForSingleObject(handle, 0xFFFFFFFF) }

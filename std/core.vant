@@ -1,0 +1,1607 @@
+//  The Vant prelude: everything here is available without an import.
+
+/// UTF-8 text. Literals are static and never allocate; slices are views.
+struct Str {
+    ptr: Ptr[u8] = none
+    /// Length in bytes.
+    len: int = 0
+    cap: int = 0
+}
+
+/// A growable sequence. Elements are stored side by side without headers.
+struct List[T] {
+    ptr: Ptr[T] = none
+    /// Number of elements.
+    len: int = 0
+    cap: int = 0
+}
+
+/// A value that may be missing, written `T?`.
+enum Optional[T] {
+    none
+    some(value: T)
+}
+
+/// A value or an error, written `T!`.
+enum Result[T] {
+    ok(value: T)
+    err(error: Error)
+}
+
+/// Why something failed.
+struct Error {
+    message: str
+    code: int = 0
+}
+
+impl Error {
+    fn show(self) -> str = self.message.copy()
+}
+
+impl Optional[T] {
+    /// True when a value is present.
+    fn is_some(self) -> bool {
+        match self {
+            .some(_) => true
+            .none => false
+        }
+    }
+    /// True when the value is missing.
+    fn is_none(self) -> bool = not self.is_some()
+}
+
+impl Result[T] {
+    /// True when the operation succeeded.
+    fn is_ok(self) -> bool {
+        match self {
+            .ok(_) => true
+            .err(_) => false
+        }
+    }
+    /// The value, or `none` when it failed.
+    fn ok_or_none(own self) -> T? {
+        match move self {
+            .ok(v) => .some(v)
+            .err(_) => none
+        }
+    }
+    /// The error message, or an empty text when it succeeded.
+    fn error_text(self) -> str {
+        match self {
+            .ok(_) => ""
+            .err(e) => e.message.copy()
+        }
+    }
+}
+
+// ---------------------------------------------------------------- memory ---
+
+struct Heap {
+    free: Array[int, 64]
+    bump: int
+    end: int
+    chunk: int
+}
+static rt_heap0: Heap = Heap(free: [0 repeat 64], bump: 0, end: 0, chunk: 65536)
+static rt_threads: int = 0
+static rt_stat_count: int = 0
+static rt_stat_bytes: int = 0
+static rt_stat_peak: int = 0
+static rt_stat_total: int = 0
+
+/// @inline
+fn rt_heap() -> Ptr[Heap] {
+    if rt_threads == 0 { return __addr(rt_heap0) as Ptr[Heap] }
+    os_thread_heap() as Ptr[Heap]
+}
+
+/// @inline
+fn rt_class(size: int) -> int {
+    if size <= 512 { return (size + 15) >> 4 }
+    let e = 63 - __clz(size - 1)
+    33 + (e - 9) * 4 + (((size - 1) >> (e - 2)) & 3)
+}
+
+/// @inline
+fn rt_class_size(class: int) -> int {
+    if class <= 32 { return class << 4 }
+    let e = (class - 33) / 4 + 9
+    (5 + ((class - 33) & 3)) << (e - 2)
+}
+
+fn rt_alloc(size: int) -> Ptr[u8] {
+    if size > 32768 { return os_alloc(size) as Ptr[u8] }
+    let class = rt_class(size)
+    let heap = rt_heap()
+    let block = heap.at(0).free[class]
+    if block != 0 {
+        heap.at(0).free[class] = (block as Ptr[int]).load(0)
+        return block as Ptr[u8]
+    }
+    rt_alloc_slow(heap, rt_class_size(class))
+}
+
+/// @noinline
+fn rt_alloc_slow(heap: Ptr[Heap], size: int) -> Ptr[u8] {
+    if heap.at(0).bump + size > heap.at(0).end {
+        let chunk = heap.at(0).chunk
+        heap.at(0).bump = os_pages(chunk)
+        heap.at(0).end = heap.at(0).bump + chunk
+        if chunk < 1048576 { heap.at(0).chunk = chunk * 2 }
+    }
+    let p = heap.at(0).bump
+    heap.at(0).bump = p + size
+    p as Ptr[u8]
+}
+
+fn rt_free(p: Ptr[u8], size: int) {
+    if size <= 0 { return }
+    if size > 32768 {
+        os_free(p as int, size)
+        return
+    }
+    let class = rt_class(size)
+    let heap = rt_heap()
+    (p as Ptr[int]).store(0, heap.at(0).free[class])
+    heap.at(0).free[class] = p as int
+}
+
+fn rt_realloc(p: Ptr[u8], old: int, size: int) -> Ptr[u8] {
+    if old > 32768 and size > 32768 { return os_realloc(p as int, old, size) as Ptr[u8] }
+    if old <= 32768 and size <= 32768 and rt_class(old) == rt_class(size) { return p }
+    let q = rt_alloc(size)
+    __mem_copy(q as int, p as int, if old < size { old } else { size })
+    rt_free(p, old)
+    q
+}
+
+fn rt_alloc_list(count: int, size: int) -> Ptr[u8] = rt_alloc(if count * size > 0 { count * size } else { 1 })
+
+fn rt_alloc_zero(count: int, size: int) -> Ptr[u8] {
+    let n = count * size
+    if n > 32768 { return os_alloc_zero(n) as Ptr[u8] }
+    let p = rt_alloc(if n > 0 { n } else { 1 })
+    __mem_zero(p as int, n)
+    p
+}
+
+// ----------------------------------------------------- start, end, panics ---
+
+static rt_out: str = ""
+static rt_err: str = ""
+static rt_out_live: bool = false
+static rt_lock: int = 0
+
+fn rt_init() { rt_out_live = os_init() }
+
+fn rt_acquire() {
+    if rt_threads == 0 { return }
+    while __atomic_cas(__addr(rt_lock), 0, 1) != 0 { os_yield() }
+}
+fn rt_release() {
+    if rt_threads == 0 { return }
+    __atomic_store(__addr(rt_lock), 0)
+}
+
+fn rt_out_begin() -> Ptr[str] {
+    rt_acquire()
+    __addr(rt_out) as Ptr[str]
+}
+fn rt_out_end() {
+    if rt_out.len > 16384 or rt_out_live { rt_flush() }
+    rt_release()
+}
+fn rt_err_begin() -> Ptr[str] {
+    rt_acquire()
+    __addr(rt_err) as Ptr[str]
+}
+fn rt_err_end() {
+    rt_flush()
+    os_write(2, rt_err.ptr as int, rt_err.len)
+    rt_err.len = 0
+    rt_release()
+}
+fn rt_flush() {
+    if rt_out.len > 0 { os_write(1, rt_out.ptr as int, rt_out.len) }
+    rt_out.len = 0
+}
+fn rt_finish() {
+    rt_flush()
+    os_exit(0)
+}
+fn rt_report(result: T!) {
+    if let .err(e) = result {
+        eprint("error: {e.message}")
+        rt_flush()
+        os_exit(1)
+    }
+}
+
+/// Write buffered output now.
+fn flush() {
+    rt_acquire()
+    rt_flush()
+    rt_release()
+}
+
+/// End the program immediately with an exit code.
+fn exit(code: int) {
+    rt_flush()
+    os_exit(code)
+}
+
+fn rt_panic_text(place: str, text: str) {
+    rt_flush()
+    var s = "panic at "
+    s.append(place)
+    s.append(": ")
+    s.append(text)
+    s.append("\n")
+    os_write(2, s.ptr as int, s.len)
+    os_exit(101)
+    __trap()
+}
+fn rt_panic_msg(place: str, text: str) { rt_panic_text(place, text) }
+fn rt_panic_index(place: str, index: int, len: int) { rt_panic_text(place, "index {index} is out of range for length {len}") }
+fn rt_panic_slice(place: str, from: int, to: int, len: int) { rt_panic_text(place, "slice {from}..{to} is out of range for length {len}") }
+fn rt_panic_size(place: str, n: int) { rt_panic_text(place, "a list cannot have {n} elements") }
+fn rt_panic_none(place: str) { rt_panic_text(place, "the value is missing (none)") }
+fn rt_panic_err(place: str, error: Error) { rt_panic_text(place, "unhandled error: {error.message}") }
+fn rt_panic_overflow(place: str) { rt_panic_text(place, "integer overflow") }
+fn rt_panic_div(place: str) { rt_panic_text(place, "division by zero") }
+fn rt_panic_key(place: str) { rt_panic_text(place, "the key is not in the map") }
+fn rt_none_error(place: str) -> Error = Error("missing value at {place}")
+
+static rt_test_now: int = 0
+fn rt_test_start() -> int {
+    let a = args()
+    if a.len < 2 { return 0 }
+    int.parse(a[1]) ?? 0
+}
+fn rt_test_begin(index: int) {
+    rt_flush()
+    print("\x01begin {index}")
+    rt_test_now = os_nanos()
+    rt_flush()
+}
+fn rt_test_end(index: int) {
+    print("\x01end {index} {os_nanos() - rt_test_now}")
+    rt_flush()
+}
+
+// ------------------------------------------------------------------ list ---
+
+impl List[T] {
+    fn grow(mut self, need: int) {
+        let size = size_of(T)
+        if size == 0 {
+            self.cap = int.max
+            return
+        }
+        var cap = self.cap * 2
+        if cap < 4 { cap = 4 }
+        if size == 1 and cap < 16 { cap = 16 }
+        if cap < need { cap = need }
+        if self.cap > 0 {
+            self.ptr = rt_realloc(self.ptr as Ptr[u8], self.cap * size, cap * size) as Ptr[T]
+        } else {
+            // Static data and views are copied on the first write.
+            let p = rt_alloc(cap * size)
+            __mem_copy(p as int, self.ptr as int, self.len * size)
+            self.ptr = p as Ptr[T]
+        }
+        self.cap = cap
+    }
+    fn drop(mut self) {
+        if self.cap > 0 {
+            if __needs_drop(T) {
+                for i in 0..self.len { __drop_at(self.ptr.offset(i)) }
+            }
+            rt_free(self.ptr as Ptr[u8], self.cap * size_of(T))
+        }
+    }
+    fn copy(self) -> List[T] {
+        var r = List[T]()
+        if self.len == 0 { return r }
+        r.grow(self.len)
+        if __needs_drop(T) {
+            for i in 0..self.len { r.ptr.store(i, self.ptr.at(i).copy()) }
+        } else {
+            __mem_copy(r.ptr as int, self.ptr as int, self.len * size_of(T))
+        }
+        r.len = self.len
+        r
+    }
+    fn equals(self, other: List[T]) -> bool {
+        if self.len != other.len { return false }
+        for i in 0..self.len {
+            if self.ptr.at(i) != other.ptr.at(i) { return false }
+        }
+        true
+    }
+    fn less(self, other: List[T]) -> bool {
+        let n = if self.len < other.len { self.len } else { other.len }
+        for i in 0..n {
+            if self.ptr.at(i) < other.ptr.at(i) { return true }
+            if other.ptr.at(i) < self.ptr.at(i) { return false }
+        }
+        self.len < other.len
+    }
+    fn hash_value(self) -> int {
+        var h = self.len
+        for x in self { h = hash_mix(h, x.hash()) }
+        h
+    }
+    fn show_into(self, mut out: str) {
+        out.append("[")
+        for i, x in self {
+            if i > 0 { out.append(", ") }
+            __show_inner(x, out)
+        }
+        out.append("]")
+    }
+
+    /// Add a value at the end.
+    /// @inline
+    fn push(mut self, own value: T) {
+        if self.len >= self.cap { self.grow(self.len + 1) }
+        self.ptr.store(self.len, value)
+        self.len += 1
+    }
+    /// Remove and return the last value.
+    fn pop(mut self) -> T? {
+        if self.len == 0 { return none }
+        self.detach()
+        self.len -= 1
+        .some(self.ptr.take(self.len))
+    }
+    /// Make sure the elements are not static data before taking one out.
+    fn detach(mut self) { if self.cap == 0 and self.len > 0 { self.grow(self.len) } }
+    /// Insert a value before position `index`.
+    fn insert(mut self, index: int, own value: T) {
+        if index < 0 or index > self.len { panic("insert position {index} is out of range for length {self.len}") }
+        if self.len >= self.cap { self.grow(self.len + 1) }
+        let size = size_of(T)
+        __mem_move(self.ptr.offset(index + 1) as int, self.ptr.offset(index) as int, (self.len - index) * size)
+        self.ptr.store(index, value)
+        self.len += 1
+    }
+    /// Remove and return the value at `index`, keeping the order.
+    fn remove(mut self, index: int) -> T {
+        if index < 0 or index >= self.len { panic("remove position {index} is out of range for length {self.len}") }
+        self.detach()
+        let value = self.ptr.take(index)
+        self.len -= 1
+        __mem_move(self.ptr.offset(index) as int, self.ptr.offset(index + 1) as int, (self.len - index) * size_of(T))
+        value
+    }
+    /// Remove and return the value at `index` by moving the last one into its place.
+    fn swap_remove(mut self, index: int) -> T {
+        if index < 0 or index >= self.len { panic("remove position {index} is out of range for length {self.len}") }
+        self.detach()
+        let value = self.ptr.take(index)
+        self.len -= 1
+        __mem_move(self.ptr.offset(index) as int, self.ptr.offset(self.len) as int, size_of(T))
+        value
+    }
+    /// Drop all elements and keep the memory.
+    fn clear(mut self) { self.truncate(0) }
+    /// Keep only the first `count` elements.
+    fn truncate(mut self, count: int) {
+        if count >= self.len { return }
+        if __needs_drop(T) and self.cap > 0 {
+            for i in count..self.len { __drop_at(self.ptr.offset(i)) }
+        }
+        self.len = count
+    }
+    /// Make room for `count` more elements.
+    fn reserve(mut self, count: int) { if self.len + count > self.cap { self.grow(self.len + count) } }
+    /// Append copies of all values of another list.
+    fn extend(mut self, other: List[T]) {
+        self.reserve(other.len)
+        if __needs_drop(T) {
+            for x in other { self.push(x.copy()) }
+        } else {
+            __mem_copy(self.ptr.offset(self.len) as int, other.ptr as int, other.len * size_of(T))
+            self.len += other.len
+        }
+    }
+    /// The first element, if any.
+    fn first(self) -> view T? {
+        if self.len == 0 { return none }
+        self[0]
+    }
+    /// The last element, if any.
+    fn last(self) -> view T? {
+        if self.len == 0 { return none }
+        self[self.len - 1]
+    }
+    /// The element at `index`, if it exists.
+    fn get(self, index: int) -> view T? {
+        if index < 0 or index >= self.len { return none }
+        self[index]
+    }
+    /// Exchange two elements.
+    fn swap(mut self, a: int, b: int) {
+        if a < 0 or a >= self.len or b < 0 or b >= self.len { panic("swap positions {a} and {b} are out of range for length {self.len}") }
+        if a == b { return }
+        self.detach()
+        let x = self.ptr.take(a)
+        let y = self.ptr.take(b)
+        self.ptr.store(a, y)
+        self.ptr.store(b, x)
+    }
+    fn reverse(mut self) {
+        var a = 0
+        var b = self.len - 1
+        while a < b {
+            self.swap(a, b)
+            a += 1
+            b -= 1
+        }
+    }
+    fn contains(self, value: T) -> bool {
+        for x in self { if x == value { return true } }
+        false
+    }
+    /// The position of the first equal element.
+    fn index_of(self, value: T) -> int? {
+        for i, x in self { if x == value { return i } }
+        none
+    }
+
+    /// A new list with `f` applied to every element.
+    fn map(self, f: fn(T) -> U) -> List[U] {
+        var r = List[U]()
+        r.reserve(self.len)
+        for x in self { r.push(f(x)) }
+        r
+    }
+    /// Copies of the elements for which `f` is true.
+    fn filter(self, f: fn(T) -> bool) -> List[T] {
+        var r = List[T]()
+        for x in self { if f(x) { r.push(x.copy()) } }
+        r
+    }
+    /// Combine all elements, starting from `start`.
+    fn fold(self, own start: U, f: fn(own U, T) -> U) -> U {
+        var acc = start
+        for x in self { acc = f(acc, x) }
+        acc
+    }
+    fn any(self, f: fn(T) -> bool) -> bool {
+        for x in self { if f(x) { return true } }
+        false
+    }
+    fn all(self, f: fn(T) -> bool) -> bool {
+        for x in self { if not f(x) { return false } }
+        true
+    }
+    fn count(self, f: fn(T) -> bool) -> int {
+        var n = 0
+        for x in self { if f(x) { n += 1 } }
+        n
+    }
+    /// The position of the first element for which `f` is true.
+    fn find(self, f: fn(T) -> bool) -> int? {
+        for i, x in self { if f(x) { return i } }
+        none
+    }
+    /// Keep only the elements for which `f` is true.
+    fn retain(mut self, f: fn(T) -> bool) {
+        self.detach()
+        var w = 0
+        for r in 0..self.len {
+            if f(self.ptr.at(r)) {
+                if w != r { __mem_copy(self.ptr.offset(w) as int, self.ptr.offset(r) as int, size_of(T)) }
+                w += 1
+            } else {
+                __drop_at(self.ptr.offset(r))
+            }
+        }
+        self.len = w
+    }
+    fn sum[T: Num](self) -> T {
+        var s: T = 0
+        for x in self { s += x }
+        s
+    }
+    fn min[T: Ord](self) -> view T? {
+        if self.len == 0 { return none }
+        var best = 0
+        for i in 1..self.len { if self[i] < self[best] { best = i } }
+        self[best]
+    }
+    fn max[T: Ord](self) -> view T? {
+        if self.len == 0 { return none }
+        var best = 0
+        for i in 1..self.len { if self[best] < self[i] { best = i } }
+        self[best]
+    }
+    /// Sort in ascending order. Equal elements keep their order.
+    fn sort[T: Ord](mut self) { self.sort_by(|a, b| a < b) }
+    /// Sort so that `less(a, b)` holds for neighbours. Equal elements keep their order.
+    fn sort_by(mut self, less: fn(T, T) -> bool) {
+        let n = self.len
+        if n < 2 { return }
+        self.detach()
+        let size = size_of(T)
+        let run = 16
+        var s = 0
+        while s < n {
+            let e = if s + run < n { s + run } else { n }
+            rt_insertion(self.ptr, s, e, less)
+            s = e
+        }
+        if n <= run { return }
+        // Bottom-up merge, switching between the list and one buffer.
+        let buf = rt_alloc(n * size) as Ptr[T]
+        var src = self.ptr
+        var dst = buf
+        var width = run
+        while width < n {
+            var i = 0
+            while i < n {
+                let mid = if i + width < n { i + width } else { n }
+                let end = if mid + width < n { mid + width } else { n }
+                rt_merge(src, dst, i, mid, end, less)
+                i = end
+            }
+            let t = src
+            src = dst
+            dst = t
+            width = width * 2
+        }
+        if src as int != self.ptr as int { __mem_copy(self.ptr as int, src as int, n * size) }
+        rt_free(buf as Ptr[u8], n * size)
+    }
+    /// The position of `value` in a sorted list, or where it would be inserted.
+    fn search[T: Ord](self, value: T) -> int {
+        var lo = 0
+        var hi = self.len
+        while lo < hi {
+            let mid = (lo + hi) / 2
+            if self[mid] < value { lo = mid + 1 } else { hi = mid }
+        }
+        lo
+    }
+}
+
+/// @inline
+fn rt_insertion(p: Ptr[T], from: int, to: int, less: fn(T, T) -> bool) {
+    for i in from + 1..to {
+        if less(p.at(i), p.at(i - 1)) {
+            let x = p.take(i)
+            var j = i
+            while j > from and less(x, p.at(j - 1)) {
+                __mem_copy(p.offset(j) as int, p.offset(j - 1) as int, size_of(T))
+                j -= 1
+            }
+            p.store(j, x)
+        }
+    }
+}
+
+/// @inline
+fn rt_merge(src: Ptr[T], dst: Ptr[T], from: int, mid: int, to: int, less: fn(T, T) -> bool) {
+    let size = size_of(T)
+    if mid >= to or not less(src.at(mid), src.at(mid - 1)) {
+        __mem_copy(dst.offset(from) as int, src.offset(from) as int, (to - from) * size)
+        return
+    }
+    var a = from
+    var b = mid
+    var k = from
+    while a < mid and b < to {
+        let right = less(src.at(b), src.at(a))
+        let from_b = right as int
+        __mem_copy(dst.offset(k) as int, src.offset(a + (b - a) * from_b) as int, size)
+        b += from_b
+        a += 1 - from_b
+        k += 1
+    }
+    __mem_copy(dst.offset(k) as int, src.offset(a) as int, (mid - a) * size)
+    __mem_copy(dst.offset(k + mid - a) as int, src.offset(b) as int, (to - b) * size)
+}
+
+impl List[str] {
+    /// Join the texts with a separator.
+    fn join(self, separator: str) -> str {
+        var n = 0
+        for s in self { n += s.len + separator.len }
+        var r = ""
+        r.reserve(n)
+        for i, s in self {
+            if i > 0 { r.append(separator) }
+            r.append(s)
+        }
+        r
+    }
+}
+
+
+// ------------------------------------------------------------------ text ---
+
+impl str {
+    fn grow(mut self, need: int) {
+        var cap = self.cap * 2
+        if cap < 16 { cap = 16 }
+        if cap < need { cap = need }
+        if self.cap > 0 {
+            self.ptr = rt_realloc(self.ptr, self.cap, cap)
+        } else {
+            let p = rt_alloc(cap)
+            __mem_copy(p as int, self.ptr as int, self.len)
+            self.ptr = p
+        }
+        self.cap = cap
+    }
+    fn drop(mut self) { if self.cap > 0 { rt_free(self.ptr, self.cap) } }
+    fn copy(self) -> str {
+        var r = ""
+        if self.len == 0 { return r }
+        r.cap = self.len
+        r.len = self.len
+        r.ptr = rt_alloc(self.len)
+        __mem_copy(r.ptr as int, self.ptr as int, self.len)
+        r
+    }
+    fn equals(self, other: str) -> bool = self.len == other.len and rt_same(self.ptr as int, other.ptr as int, self.len)
+    fn less(self, other: str) -> bool {
+        let n = if self.len < other.len { self.len } else { other.len }
+        for i in 0..n {
+            let a = self.ptr.load(i)
+            let b = other.ptr.load(i)
+            if a != b { return a < b }
+        }
+        self.len < other.len
+    }
+    fn hash_value(self) -> int = rt_hash_bytes(self.ptr as int, self.len)
+    /// Make room for `count` more bytes.
+    fn reserve(mut self, count: int) { if self.len + count > self.cap { self.grow(self.len + count) } }
+    /// Add text at the end.
+    fn append(mut self, other: str) {
+        let n = other.len
+        if self.len + n > self.cap { self.grow(self.len + n) }
+        __mem_copy(self.ptr as int + self.len, other.ptr as int, n)
+        self.len += n
+    }
+    /// Add one byte at the end.
+    /// @inline
+    fn append_byte(mut self, byte: u8) {
+        if self.len >= self.cap { self.grow(self.len + 1) }
+        self.ptr.store(self.len, byte)
+        self.len += 1
+    }
+    /// Add one character at the end.
+    fn append_char(mut self, c: char) {
+        let x = c as int
+        if x < 0x80 {
+            self.append_byte(x as u8)
+        } else if x < 0x800 {
+            self.append_byte((0xC0 | x >> 6) as u8)
+            self.append_byte((0x80 | x & 63) as u8)
+        } else if x < 0x10000 {
+            self.append_byte((0xE0 | x >> 12) as u8)
+            self.append_byte((0x80 | x >> 6 & 63) as u8)
+            self.append_byte((0x80 | x & 63) as u8)
+        } else {
+            self.append_byte((0xF0 | x >> 18) as u8)
+            self.append_byte((0x80 | x >> 12 & 63) as u8)
+            self.append_byte((0x80 | x >> 6 & 63) as u8)
+            self.append_byte((0x80 | x & 63) as u8)
+        }
+    }
+    /// Empty the text and keep the memory.
+    fn clear(mut self) { self.len = 0 }
+    /// Keep only the first `count` bytes.
+    fn truncate(mut self, count: int) { if count < self.len { self.len = count } }
+    /// The bytes of the text, without copying.
+    fn bytes(self) -> view List[u8] { (__addr(self) as Ptr[List[u8]]).at(0) }
+    /// Text made from a copy of UTF-8 bytes.
+    fn from_bytes(bytes: List[u8]) -> str {
+        var r = ""
+        r.reserve(bytes.len)
+        __mem_copy(r.ptr as int, bytes.ptr as int, bytes.len)
+        r.len = bytes.len
+        r
+    }
+    /// The character that starts at byte `index`.
+    fn char_at(self, index: int) -> char {
+        let a = self[index] as int
+        if a < 0x80 { return a as char }
+        let n = if a >= 0xF0 { 3 } else if a >= 0xE0 { 2 } else { 1 }
+        if index + n >= self.len { return '\u{FFFD}' }
+        var x = a & (0x3F >> n)
+        for i in 1..=n { x = x << 6 | (self.ptr.load(index + i) as int & 63) }
+        x as char
+    }
+    /// All characters.
+    fn chars(self) -> List[char] {
+        var r: List[char] = []
+        for c in self { r.push(c) }
+        r
+    }
+    fn starts_with(self, prefix: str) -> bool = self.len >= prefix.len and rt_same(self.ptr as int, prefix.ptr as int, prefix.len)
+    fn ends_with(self, suffix: str) -> bool = self.len >= suffix.len and rt_same(self.ptr as int + self.len - suffix.len, suffix.ptr as int, suffix.len)
+    /// The byte position of `text`, searching from byte `start`.
+    fn find(self, text: str, start: int = 0) -> int? {
+        if text.len == 0 { return start }
+        let first = text.ptr.load(0)
+        var i = start
+        while i + text.len <= self.len {
+            if self.ptr.load(i) == first and rt_same(self.ptr as int + i, text.ptr as int, text.len) { return i }
+            i += 1
+        }
+        none
+    }
+    fn contains(self, text: str) -> bool = self.find(text) != none
+    /// The text without spaces and line breaks at both ends.
+    fn trim(self) -> view str {
+        var a = 0
+        var b = self.len
+        while a < b and self.ptr.load(a) <= ' ' { a += 1 }
+        while b > a and self.ptr.load(b - 1) <= ' ' { b -= 1 }
+        self[a..b]
+    }
+    /// Split at every occurrence of a separator.
+    fn split(self, separator: str) -> List[str] {
+        var r: List[str] = []
+        if separator.len == 0 {
+            for c in self { r.push("{c}") }
+            return r
+        }
+        var at = 0
+        while let i = self.find(separator, at) {
+            r.push(self[at..i].copy())
+            at = i + separator.len
+        }
+        r.push(self[at..].copy())
+        r
+    }
+    /// The lines, without line endings.
+    fn lines(self) -> List[str] {
+        var r: List[str] = []
+        var at = 0
+        for i in 0..self.len {
+            if self.ptr.load(i) == '\n' {
+                let end = if i > at and self.ptr.load(i - 1) == '\r' { i - 1 } else { i }
+                r.push(self[at..end].copy())
+                at = i + 1
+            }
+        }
+        if at < self.len { r.push(self[at..].copy()) }
+        r
+    }
+    /// The words between spaces and line breaks.
+    fn words(self) -> List[str] {
+        var r: List[str] = []
+        var at = -1
+        for i in 0..self.len {
+            if self.ptr.load(i) <= ' ' {
+                if at >= 0 { r.push(self[at..i].copy()) }
+                at = -1
+            } else if at < 0 {
+                at = i
+            }
+        }
+        if at >= 0 { r.push(self[at..].copy()) }
+        r
+    }
+    fn replace(self, old: str, new: str) -> str {
+        if old.len == 0 { return self.copy() }
+        var r = ""
+        var at = 0
+        while let i = self.find(old, at) {
+            r.append(self[at..i])
+            r.append(new)
+            at = i + old.len
+        }
+        r.append(self[at..])
+        r
+    }
+    fn repeat(self, count: int) -> str {
+        var r = ""
+        for _ in 0..count { r.append(self) }
+        r
+    }
+    /// Lower-case ASCII letters.
+    fn lower(self) -> str {
+        var r = self.copy()
+        for i in 0..r.len {
+            let c = r.ptr.load(i)
+            if c >= 'A' and c <= 'Z' { r.ptr.store(i, c + 32) }
+        }
+        r
+    }
+    /// Upper-case ASCII letters.
+    fn upper(self) -> str {
+        var r = self.copy()
+        for i in 0..r.len {
+            let c = r.ptr.load(i)
+            if c >= 'a' and c <= 'z' { r.ptr.store(i, c - 32) }
+        }
+        r
+    }
+}
+
+impl char {
+    /// Number of bytes in UTF-8.
+    fn utf8_len(self) -> int {
+        let x = self as int
+        if x < 0x80 { 1 } else if x < 0x800 { 2 } else if x < 0x10000 { 3 } else { 4 }
+    }
+    fn is_digit(self) -> bool = self >= '0' and self <= '9'
+    fn is_letter(self) -> bool = self >= 'a' and self <= 'z' or self >= 'A' and self <= 'Z'
+    fn is_space(self) -> bool = self == ' ' or self == '\n' or self == '\t' or self == '\r'
+}
+impl u8 {
+    fn is_digit(self) -> bool = self >= '0' and self <= '9'
+    fn is_letter(self) -> bool = self >= 'a' and self <= 'z' or self >= 'A' and self <= 'Z'
+    fn is_space(self) -> bool = self == ' ' or self == '\n' or self == '\t' or self == '\r'
+}
+
+/// @inline
+fn rt_same(a: int, b: int, n: int) -> bool {
+    var i = 0
+    while i + 8 <= n {
+        if __load64(a + i) != __load64(b + i) { return false }
+        i += 8
+    }
+    while i < n {
+        if (a as Ptr[u8]).load(i) != (b as Ptr[u8]).load(i) { return false }
+        i += 1
+    }
+    true
+}
+
+// --------------------------------------------------------------- hashing ---
+
+/// @inline
+fn hash_int(x: int) -> int {
+    let h = x *% -7046029254386353131
+    h ^ (h >> 32)
+}
+/// @inline
+fn hash_mix(h: int, x: int) -> int {
+    let a = (h ^ x) *% -7046029254386353131
+    a ^ (a >> 29)
+}
+fn rt_hash_bytes(p: int, n: int) -> int {
+    var h = n *% -4417276706812531889
+    var i = 0
+    while i + 8 <= n {
+        h = hash_mix(h, __load64(p + i))
+        i += 8
+    }
+    if i < n {
+        var last = 0
+        while i < n {
+            last = last << 8 | (p as Ptr[u8]).load(i) as int
+            i += 1
+        }
+        h = hash_mix(h, last)
+    }
+    hash_int(h)
+}
+
+// ------------------------------------------------------------ map and set ---
+
+/// Keys with values. Iteration follows insertion order until something is removed.
+struct Map[K, V] {
+    keys: List[K] = []
+    vals: List[V] = []
+    /// Number of entries.
+    len: int = 0
+    table: List[int] = []
+}
+
+impl Map[K, V] {
+    fn spot(self, key: K, hash: int) -> int {
+        let n = self.table.len
+        if n == 0 { return -1 }
+        let mask = n - 1
+        let tag = hash & 0xFFFFFFFF
+        var i = tag & mask
+        while true {
+            let e = self.table.ptr.load(i)
+            if e == 0 { return -1 }
+            if (e >> 32 & 0xFFFFFFFF) == tag and self.keys.ptr.at((e & 0xFFFFFFFF) - 1) == key { return i }
+            i = (i + 1) & mask
+        }
+        -1
+    }
+    fn index(self, key: K) -> int {
+        if self.len == 0 { return -1 }
+        let i = self.spot(key, key.hash())
+        if i < 0 { -1 } else { (self.table.ptr.load(i) & 0xFFFFFFFF) - 1 }
+    }
+    fn rehash(mut self, size: int) {
+        var table: List[int] = [0 repeat size]
+        let mask = size - 1
+        for e in self.table {
+            if e != 0 {
+                var i = (e >> 32) & mask
+                while table.ptr.load(i) != 0 { i = (i + 1) & mask }
+                table.ptr.store(i, e)
+            }
+        }
+        self.table = table
+    }
+    fn insert_new(mut self, hash: int, own key: K, own value: V) {
+        if (self.len + 1) * 4 > self.table.len * 3 { self.rehash(if self.table.len == 0 { 8 } else { self.table.len * 2 }) }
+        let mask = self.table.len - 1
+        let tag = hash & 0xFFFFFFFF
+        var i = tag & mask
+        while self.table.ptr.load(i) != 0 { i = (i + 1) & mask }
+        self.keys.push(key)
+        self.vals.push(value)
+        self.len += 1
+        self.table.ptr.store(i, tag << 32 | self.len)
+    }
+    fn at(self, key: K, place: str) -> Ptr[V] {
+        let i = self.index(key)
+        if i < 0 { rt_panic_key(place) }
+        self.vals.ptr.offset(i)
+    }
+    fn slot(mut self, key: K) -> Ptr[V] {
+        let hash = key.hash()
+        let s = self.spot(key, hash)
+        if s >= 0 { return self.vals.ptr.offset((self.table.ptr.load(s) & 0xFFFFFFFF) - 1) }
+        if not __has_zero(V) { panic("the key is not in the map, and its value type has no empty value to insert") }
+        self.insert_new(hash, key.copy(), __zero(V))
+        self.vals.ptr.offset(self.len - 1)
+    }
+    /// The value for a key, if present.
+    fn get(self, key: K) -> view V? {
+        let i = self.index(key)
+        if i < 0 { return none }
+        self.vals[i]
+    }
+    fn has(self, key: K) -> bool = self.index(key) >= 0
+    /// Insert or replace a value. `map[key] = value` does the same.
+    fn set(mut self, own key: K, own value: V) {
+        let hash = key.hash()
+        let s = self.spot(key, hash)
+        if s >= 0 {
+            let i = (self.table.ptr.load(s) & 0xFFFFFFFF) - 1
+            self.vals[i] = value
+            return
+        }
+        self.insert_new(hash, key, value)
+    }
+    /// Remove a key and return its value. The last entry takes its position.
+    fn remove(mut self, key: K) -> V? {
+        if self.len == 0 { return none }
+        let s = self.spot(key, key.hash())
+        if s < 0 { return none }
+        let index = (self.table.ptr.load(s) & 0xFFFFFFFF) - 1
+        let last = self.len - 1
+        if index != last {
+            let t = self.spot(self.keys[last], self.keys[last].hash())
+            let e = self.table.ptr.load(t)
+            self.table.ptr.store(t, (e & -4294967296) | index + 1)
+        }
+        // Close the gap so that searches never stop early.
+        let mask = self.table.len - 1
+        var hole = s
+        var i = (hole + 1) & mask
+        while self.table.ptr.load(i) != 0 {
+            let home = (self.table.ptr.load(i) >> 32) & mask
+            if ((i - home) & mask) >= ((i - hole) & mask) {
+                self.table.ptr.store(hole, self.table.ptr.load(i))
+                hole = i
+            }
+            i = (i + 1) & mask
+        }
+        self.table.ptr.store(hole, 0)
+        self.len -= 1
+        let _ = self.keys.swap_remove(index)
+        .some(self.vals.swap_remove(index))
+    }
+    fn clear(mut self) {
+        self.keys.clear()
+        self.vals.clear()
+        self.len = 0
+        self.table = []
+    }
+    fn equals(self, other: Map[K, V]) -> bool {
+        if self.len != other.len { return false }
+        for i in 0..self.len {
+            let j = other.index(self.keys[i])
+            if j < 0 { return false }
+            if self.vals[i] != other.vals[j] { return false }
+        }
+        true
+    }
+    fn show_into(self, mut out: str) {
+        out.append("[")
+        for i in 0..self.len {
+            if i > 0 { out.append(", ") }
+            __show_inner(self.keys[i], out)
+            out.append(": ")
+            __show_inner(self.vals[i], out)
+        }
+        if self.len == 0 { out.append(":") }
+        out.append("]")
+    }
+}
+
+/// Distinct values.
+struct Set[T] {
+    map: Map[T, ()] = [:]
+    /// Number of values.
+    len: int = 0
+}
+
+impl Set[T] {
+    /// Add a value. Returns false when it was already there.
+    fn add(mut self, own value: T) -> bool {
+        if self.map.has(value) { return false }
+        self.map.set(value, ())
+        self.len = self.map.len
+        true
+    }
+    fn has(self, value: T) -> bool = self.map.has(value)
+    fn remove(mut self, value: T) -> bool {
+        let found = self.map.remove(value) != none
+        self.len = self.map.len
+        found
+    }
+    fn clear(mut self) {
+        self.map.clear()
+        self.len = 0
+    }
+    /// The values as a list.
+    fn to_list(self) -> List[T] = self.map.keys.copy()
+    fn show_into(self, mut out: str) { self.map.keys.show_into(mut out) }
+}
+
+/// Explicitly shared, read-only ownership with a reference count.
+struct Shared[T] {
+    ptr: Ptr[T]
+    count: Ptr[int]
+}
+impl Shared[T] {
+    /// Move a value into shared memory.
+    fn new(own value: T) -> Shared[T] {
+        let p = rt_alloc(size_of(T) + 1) as Ptr[T]
+        p.store(0, value)
+        let c = rt_alloc(8) as Ptr[int]
+        c.store(0, 1)
+        Shared(ptr: p, count: c)
+    }
+    /// Read the shared value.
+    fn get(self) -> view T { self.ptr.at(0) }
+    /// How many owners exist.
+    fn owners(self) -> int = __atomic_load(self.count as int)
+    fn copy(self) -> Shared[T] {
+        __atomic_add(self.count as int, 1)
+        Shared(ptr: self.ptr, count: self.count)
+    }
+    fn drop(mut self) {
+        if __atomic_add(self.count as int, -1) == 1 {
+            __drop_at(self.ptr)
+            rt_free(self.ptr as Ptr[u8], size_of(T) + 1)
+            rt_free(self.count as Ptr[u8], 8)
+        }
+    }
+    fn show_into(self, mut out: str) { __show_inner(self.ptr.at(0), out) }
+    fn equals(self, other: Shared[T]) -> bool = self.ptr.at(0) == other.ptr.at(0)
+}
+
+// --------------------------------------------------------------- numbers ---
+
+impl int {
+    fn abs(self) -> int = if self < 0 { 0 -% self } else { self }
+    fn min(self, other: int) -> int = if self < other { self } else { other }
+    fn max(self, other: int) -> int = if self > other { self } else { other }
+    fn clamp(self, low: int, high: int) -> int = self.max(low).min(high)
+    /// `self` to the power of `exponent`.
+    fn pow(self, exponent: int) -> int {
+        var r = 1
+        var b = self
+        var e = exponent
+        while e > 0 {
+            if e & 1 == 1 { r = r *% b }
+            b = b *% b
+            e = e >> 1
+        }
+        r
+    }
+    /// Number of bits that are set.
+    fn bit_count(self) -> int = __popcnt(self)
+    /// Number of zero bits above the highest set bit.
+    fn leading_zeros(self) -> int = __clz(self)
+    /// Number of zero bits below the lowest set bit.
+    fn trailing_zeros(self) -> int = __ctz(self)
+    /// Remainder that is never negative.
+    fn modulo(self, n: int) -> int {
+        let r = self % n
+        if r < 0 { r + n.abs() } else { r }
+    }
+    /// Read a whole number such as `-42`.
+    fn parse(text: str) -> int! {
+        let s = text.trim()
+        var i = 0
+        let negative = s.len > 0 and s[0] == '-'
+        if negative or s.len > 0 and s[0] == '+' { i = 1 }
+        if i == s.len { fail "`{s}` is not a number" }
+        var n = 0
+        while i < s.len {
+            let c = s[i]
+            if not c.is_digit() { fail "`{s}` is not a number" }
+            let d = (c - '0') as int
+            if n > (int.max - d) / 10 { fail "`{s}` does not fit in an int" }
+            n = n * 10 + d
+            i += 1
+        }
+        if negative { 0 - n } else { n }
+    }
+}
+
+extern "ucrtbase.dll" {
+    fn sin(x: f64) -> f64
+    fn cos(x: f64) -> f64
+    fn tan(x: f64) -> f64
+    fn asin(x: f64) -> f64
+    fn acos(x: f64) -> f64
+    fn atan(x: f64) -> f64
+    fn atan2(y: f64, x: f64) -> f64
+    fn exp(x: f64) -> f64
+    fn log(x: f64) -> f64
+    fn log2(x: f64) -> f64
+    fn log10(x: f64) -> f64
+    fn pow(x: f64, y: f64) -> f64
+    fn fmod(x: f64, y: f64) -> f64
+}
+fn float_rem(x: f64, y: f64) -> f64 = fmod(x, y)
+
+/// The ratio of a circle's circumference to its diameter.
+const PI: f64 = 3.141592653589793
+
+impl f64 {
+    fn sqrt(self) -> f64 = __sqrt(self)
+    fn floor(self) -> f64 = __floor(self)
+    fn ceil(self) -> f64 = __ceil(self)
+    fn trunc(self) -> f64 = __trunc(self)
+    /// Nearest whole number, halves away from zero.
+    fn round(self) -> f64 {
+        let t = __trunc(self)
+        let d = self - t
+        if d >= 0.5 { t + 1.0 } else if d <= -0.5 { t - 1.0 } else { t }
+    }
+    fn abs(self) -> f64 = __fabs(self)
+    fn min(self, other: f64) -> f64 = if self < other { self } else { other }
+    fn max(self, other: f64) -> f64 = if self > other { self } else { other }
+    fn clamp(self, low: f64, high: f64) -> f64 = self.max(low).min(high)
+    fn sin(self) -> f64 = sin(self)
+    fn cos(self) -> f64 = cos(self)
+    fn tan(self) -> f64 = tan(self)
+    fn asin(self) -> f64 = asin(self)
+    fn acos(self) -> f64 = acos(self)
+    fn atan(self) -> f64 = atan(self)
+    /// The angle of the point (x, self).
+    fn atan2(self, x: f64) -> f64 = atan2(self, x)
+    fn exp(self) -> f64 = exp(self)
+    /// Natural logarithm.
+    fn ln(self) -> f64 = log(self)
+    fn log2(self) -> f64 = log2(self)
+    fn log10(self) -> f64 = log10(self)
+    fn pow(self, exponent: f64) -> f64 = pow(self, exponent)
+    fn is_nan(self) -> bool = self != self
+    fn is_finite(self) -> bool = self - self == 0.0
+    /// The raw bits.
+    fn bits(self) -> int = __bits(self)
+    fn from_bits(bits: int) -> f64 = __from_bits(bits)
+    /// Read a number such as `-1.5e3`.
+    fn parse(text: str) -> f64! {
+        let s = text.trim()
+        var i = 0
+        let negative = s.len > 0 and s[0] == '-'
+        if negative or s.len > 0 and s[0] == '+' { i = 1 }
+        if s[i..] == "inf" { return if negative { 0.0 - f64.infinity } else { f64.infinity } }
+        if s[i..] == "nan" { return f64.nan }
+        var m = 0
+        var e = 0
+        var digits = 0
+        var seen = false
+        var point = false
+        while i < s.len {
+            let c = s[i]
+            if c.is_digit() {
+                seen = true
+                if digits < 18 {
+                    m = m * 10 + (c - '0') as int
+                    if m > 0 { digits += 1 }
+                    if point { e -= 1 }
+                } else if not point {
+                    e += 1
+                }
+            } else if c == '.' and not point {
+                point = true
+            } else {
+                break
+            }
+            i += 1
+        }
+        if not seen { fail "`{s}` is not a number" }
+        if i < s.len and (s[i] == 'e' or s[i] == 'E') {
+            e += int.parse(s[i + 1..])?
+            i = s.len
+        }
+        if i < s.len { fail "`{s}` is not a number" }
+        let v = rt_scale(m, e)
+        if negative { 0.0 - v } else { v }
+    }
+}
+impl f32 {
+    fn sqrt(self) -> f32 = __sqrtf(self)
+    fn abs(self) -> f32 = __fabsf(self)
+    fn min(self, other: f32) -> f32 = if self < other { self } else { other }
+    fn max(self, other: f32) -> f32 = if self > other { self } else { other }
+    fn sin(self) -> f32 = sin(self) as f32
+    fn cos(self) -> f32 = cos(self) as f32
+    fn floor(self) -> f32 = __floor(self) as f32
+}
+
+fn min[T: Ord](a: T, b: T) -> T = if b < a { b.copy() } else { a.copy() }
+fn max[T: Ord](a: T, b: T) -> T = if a < b { b.copy() } else { a.copy() }
+
+const RT_POW10: List[f64] = [1e0, 1e1, 1e2, 1e3, 1e4, 1e5, 1e6, 1e7, 1e8, 1e9, 1e10, 1e11, 1e12, 1e13, 1e14, 1e15, 1e16, 1e17, 1e18, 1e19, 1e20, 1e21, 1e22]
+
+// Big natural numbers, 32 bits per element, lowest first.
+fn rt_big(n: int) -> List[int] = [n & 0xFFFFFFFF, n >> 32 & 0xFFFFFFFF]
+fn rt_big_mul(mut a: List[int], m: int) {
+    var carry = 0
+    for i in 0..a.len {
+        let x = a[i] * m + carry
+        a[i] = x & 0xFFFFFFFF
+        carry = x >> 32
+    }
+    if carry > 0 { a.push(carry) }
+}
+fn rt_big_pow10(mut a: List[int], e: int) { for _ in 0..e { rt_big_mul(mut a, 10) } }
+fn rt_big_shl(mut a: List[int], n: int) {
+    for _ in 0..n / 32 { a.insert(0, 0) }
+    rt_big_mul(mut a, 1 << n % 32)
+}
+fn rt_big_less(a: List[int], b: List[int]) -> bool {
+    var i = max(a.len, b.len) - 1
+    while i >= 0 {
+        let x = a.get(i) ?? 0
+        let y = b.get(i) ?? 0
+        if x != y { return x < y }
+        i -= 1
+    }
+    false
+}
+fn rt_big_sub(mut a: List[int], b: List[int]) {
+    var borrow = 0
+    for i in 0..a.len {
+        let x = a[i] - (b.get(i) ?? 0) - borrow
+        borrow = (x < 0) as int
+        a[i] = x & 0xFFFFFFFF
+    }
+}
+fn rt_big_bits(a: List[int]) -> int {
+    var i = a.len - 1
+    while i > 0 and a[i] == 0 { i -= 1 }
+    i * 32 + 64 - __clz(a[i])
+}
+
+/// The f64 closest to `m * 10^e`, correctly rounded.
+fn rt_scale(m: int, e: int) -> f64 {
+    if m == 0 { return 0.0 }
+    if m < 9007199254740992 {
+        if e >= 0 and e <= 22 { return m as f64 * RT_POW10[e] }
+        if e < 0 and e >= -22 { return m as f64 / RT_POW10[0 - e] }
+    }
+    if e > 310 { return f64.infinity }
+    if e < -345 { return 0.0 }
+    var num = rt_big(m)
+    var den = rt_big(1)
+    if e > 0 { rt_big_pow10(mut num, e) } else { rt_big_pow10(mut den, 0 - e) }
+    // Scale so that the quotient has 54 or 55 bits.
+    var shift = 54 - (rt_big_bits(num) - rt_big_bits(den))
+    // Numbers below the normal range keep fewer bits.
+    if shift > 1074 + 1 { shift = 1074 + 1 }
+    if shift >= 0 { rt_big_shl(mut num, shift) } else { rt_big_shl(mut den, 0 - shift) }
+    var q = 0
+    rt_big_shl(mut den, 56)
+    for _ in 0..57 {
+        q = q * 2
+        if not rt_big_less(num, den) {
+            rt_big_sub(mut num, den)
+            q += 1
+        }
+        rt_big_mul(mut num, 2)
+    }
+    var sticky = num.any(|x| x != 0)
+    var exp = 0 - shift
+    while q >= 18014398509481984 {
+        if q & 1 == 1 { sticky = true }
+        q = q >> 1
+        exp += 1
+    }
+    let half = q & 1 == 1
+    q = q >> 1
+    exp += 1
+    if half and (sticky or q & 1 == 1) { q += 1 }
+    if q >= 9007199254740992 {
+        q = q >> 1
+        exp += 1
+    }
+    if q >= 4503599627370496 {
+        let biased = exp + 1075
+        if biased >= 2047 { return f64.infinity }
+        return __from_bits(biased << 52 | (q - 4503599627370496))
+    }
+    __from_bits(q)
+}
+
+/// `count` significant decimal digits of a positive number, and the power of ten of the first one.
+fn rt_digits(v: f64, count: int) -> (int, int) {
+    let bits = __bits(v)
+    var m = bits & 4503599627370495
+    var e = bits >> 52 & 2047
+    if e == 0 { e = -1074 } else {
+        m += 4503599627370496
+        e -= 1075
+    }
+    var num = rt_big(m)
+    var den = rt_big(1)
+    if e > 0 { rt_big_shl(mut num, e) } else { rt_big_shl(mut den, 0 - e) }
+    var p = __floor(log10(v)) as int
+    if p >= 0 { rt_big_pow10(mut den, p) } else { rt_big_pow10(mut num, 0 - p) }
+    if rt_big_less(num, den) {
+        rt_big_mul(mut num, 10)
+        p -= 1
+    }
+    var out = 0
+    for i in 0..count {
+        var d = 0
+        while not rt_big_less(num, den) {
+            rt_big_sub(mut num, den)
+            d += 1
+        }
+        // The logarithm may have been one too small.
+        out = out * 10 + d
+        rt_big_mul(mut num, 10)
+    }
+    rt_big_mul(mut den, 5)
+    if not rt_big_less(num, den) { out += 1 }
+    if out >= 10.pow(count) {
+        out = out / 10
+        p += 1
+    }
+    (out, p)
+}
+
+// --------------------------------------------------------- printing values ---
+
+fn show_bool(b: bool, mut out: str) { out.append(if b { "true" } else { "false" }) }
+fn show_char(c: char, mut out: str) { out.append_char(c) }
+fn show_uint(n: int, mut out: str) {
+    var buf: Array[u8, 20] = [0 repeat 20]
+    var i = 20
+    var x = n
+    while __ult(9, x) {
+        let q = __udiv(x, 10)
+        i -= 1
+        buf[i] = ('0' + (x - q * 10)) as u8
+        x = q
+    }
+    i -= 1
+    buf[i] = ('0' + x) as u8
+    out.reserve(20 - i)
+    __mem_copy(out.ptr as int + out.len, __addr(buf) + i, 20 - i)
+    out.len += 20 - i
+}
+fn show_int(n: int, mut out: str) {
+    if n < 0 {
+        out.append_byte('-')
+        show_uint(0 -% n, mut out)
+    } else {
+        show_uint(n, mut out)
+    }
+}
+fn show_hex(n: int, mut out: str) {
+    let digits = "0123456789abcdef"
+    var shift = 60
+    while shift > 0 and (n >> shift & 15) == 0 { shift -= 4 }
+    while shift >= 0 {
+        out.append_byte(digits[n >> shift & 15])
+        shift -= 4
+    }
+}
+fn show_f32(v: f64, mut out: str) {
+    // The shortest text that reads back as the same f32.
+    for p in 1..=9 {
+        if not v.is_finite() or v == 0.0 { break }
+        let (d, e) = rt_digits(v.abs(), p)
+        if rt_scale(d, e - p + 1) as f32 == v.abs() as f32 {
+            if v < 0.0 { out.append_byte('-') }
+            rt_show_digits(d, p, e, mut out)
+            return
+        }
+    }
+    show_float(v, mut out)
+}
+/// The shortest text that reads back as the same number.
+fn show_float(v: f64, mut out: str) {
+    if v != v {
+        out.append("nan")
+        return
+    }
+    var x = v
+    if __bits(v) < 0 {
+        out.append_byte('-')
+        x = 0.0 - v
+    }
+    if x == f64.infinity {
+        out.append("inf")
+        return
+    }
+    if x == __floor(x) and x < 1e15 {
+        show_uint(x as int, mut out)
+        out.append(".0")
+        return
+    }
+    if x >= 1e-5 and x < 1e15 {
+        for k in 1..=17 {
+            let s = x * RT_POW10[k]
+            if s >= 9007199254740992.0 { break }
+            let m = s.round()
+            if m / RT_POW10[k] == x {
+                let scale = RT_POW10[k] as int
+                let whole = m as int / scale
+                show_uint(whole, mut out)
+                out.append_byte('.')
+                var rest = m as int % scale
+                var unit = scale / 10
+                while unit > 0 {
+                    out.append_byte(('0' + rest / unit) as u8)
+                    rest = rest % unit
+                    unit = unit / 10
+                }
+                return
+            }
+        }
+    }
+    for p in 1..=17 {
+        if p > 1 and p < 15 { continue }
+        let (d, e) = rt_digits(x, p)
+        if p == 17 or rt_scale(d, e - p + 1) == x {
+            rt_show_digits(d, p, e, mut out)
+            return
+        }
+    }
+}
+fn rt_show_digits(digits: int, count: int, exponent: int, mut out: str) {
+    var d = digits
+    var n = count
+    while d % 10 == 0 and n > 1 {
+        d = d / 10
+        n -= 1
+    }
+    let text = "{d}"
+    if exponent >= -5 and exponent < 16 {
+        if exponent < 0 {
+            out.append("0.")
+            for _ in 0..0 - exponent - 1 { out.append_byte('0') }
+            out.append(text)
+        } else {
+            for i in 0..=exponent { out.append_byte(text.bytes().get(i) ?? '0') }
+            out.append_byte('.')
+            if exponent + 1 < n { out.append(text[exponent + 1..]) } else { out.append_byte('0') }
+        }
+        return
+    }
+    out.append(text[..1])
+    if n > 1 {
+        out.append_byte('.')
+        out.append(text[1..])
+    }
+    out.append_byte('e')
+    show_int(exponent, mut out)
+}
+fn show_fixed(v: f64, decimals: int, mut out: str) {
+    if not v.is_finite() {
+        show_float(v, mut out)
+        return
+    }
+    var x = v
+    if __bits(v) < 0 {
+        out.append_byte('-')
+        x = 0.0 - v
+    }
+    let places = decimals.min(15)
+    let scale = RT_POW10[places]
+    if x * scale >= 9.0e15 {
+        show_uint(x as int, mut out)
+        if decimals > 0 { out.append_byte('.') }
+        for _ in 0..decimals { out.append_byte('0') }
+        return
+    }
+    let whole = x.floor()
+    var part = ((x - whole) * scale).round() as int
+    var w = whole as int
+    if part >= scale as int {
+        w += 1
+        part = 0
+    }
+    show_uint(w, mut out)
+    if decimals == 0 { return }
+    out.append_byte('.')
+    var unit = scale as int / 10
+    while unit > 0 {
+        out.append_byte(('0' + part / unit) as u8)
+        part = part % unit
+        unit = unit / 10
+    }
+    for _ in places..decimals { out.append_byte('0') }
+}
+/// Text in double quotes with escapes, as in source code and JSON.
+fn show_quoted(s: str, mut out: str) {
+    out.append_byte('"')
+    var start = 0
+    for i in 0..s.len {
+        let c = s.ptr.load(i)
+        if c >= ' ' and c != '"' and c != '\\' { continue }
+        out.append(s[start..i])
+        start = i + 1
+        if c == '"' { out.append("\\\"") }
+        else if c == '\\' { out.append("\\\\") }
+        else if c == '\n' { out.append("\\n") }
+        else if c == '\r' { out.append("\\r") }
+        else if c == '\t' { out.append("\\t") }
+        else {
+            out.append("\\u00")
+            if c < 16 { out.append_byte('0') }
+            show_hex(c as int, mut out)
+        }
+    }
+    out.append(s[start..])
+    out.append_byte('"')
+}
+fn rt_pad(text: str, width: int, align: int, zero: bool, mut out: str) {
+    var n = 0
+    for b in text.bytes() { if b & 0xC0 != 0x80 { n += 1 } }
+    let gap = width - n
+    if gap <= 0 {
+        out.append(text)
+        return
+    }
+    if zero {
+        let signed = text.len > 0 and text[0] == '-'
+        if signed { out.append_byte('-') }
+        for _ in 0..gap { out.append_byte('0') }
+        out.append(if signed { text[1..] } else { text[0..] })
+        return
+    }
+    let left = if align == '<' { 0 } else if align == '^' { gap / 2 } else { gap }
+    for _ in 0..left { out.append_byte(' ') }
+    out.append(text)
+    for _ in left..gap { out.append_byte(' ') }
+}
+
+/// Command-line arguments; the first one is the program itself.
+fn args() -> List[str] = os_args()
+
+/// Read one line from standard input, or `none` at the end.
+fn read_line() -> str? {
+    flush()
+    var line = ""
+    var any = false
+    while true {
+        let b = os_read_byte()
+        if b < 0 { break }
+        any = true
+        if b == '\n' { break }
+        line.append_byte(b as u8)
+    }
+    if not any { return none }
+    if line.ends_with("\r") { line.truncate(line.len - 1) }
+    line
+}
