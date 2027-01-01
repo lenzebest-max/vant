@@ -41,5 +41,6 @@ There is no separate runtime. Memory allocation, text, lists, maps and printing 
 | `node tests/run.mjs --target linux` | the same programs as Linux programs, started in WSL |
 | `node tests/math.mjs` | the mathematical functions for Linux against those of Windows |
 | `node tests/docs.mjs` | every code block in the documentation compiles |
+| `node tests/servers.mjs`, `node tests/editor.cjs` | the agent server, the language server and the VS Code extension |
 | `node tests/robust.mjs` | the formatter never changes meaning; damaged programs never crash the compiler |
 | `vant test site` | the website builder |

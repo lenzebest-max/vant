@@ -1,0 +1,27 @@
+{
+  "name": "vant",
+  "displayName": "Vant",
+  "description": "Vant language support: errors with fixes, hover, go to definition, completion and formatting.",
+  "version": "0.2.0",
+  "publisher": "vant",
+  "license": "MIT",
+  "repository": { "type": "git", "url": "https://github.com/lenzebest-max/vant" },
+  "engines": { "vscode": "^1.80.0" },
+  "categories": ["Programming Languages", "Formatters"],
+  "main": "./extension.js",
+  "activationEvents": ["onLanguage:vant"],
+  "contributes": {
+    "languages": [{ "id": "vant", "aliases": ["Vant"], "extensions": [".vant"], "configuration": "./language.json" }],
+    "grammars": [{ "language": "vant", "scopeName": "source.vant", "path": "./syntaxes/vant.json" }],
+    "commands": [
+      { "command": "vant.run", "title": "Vant: Run this file" },
+      { "command": "vant.test", "title": "Vant: Test this file" },
+      { "command": "vant.restart", "title": "Vant: Restart the language server" }
+    ],
+    "configuration": {
+      "title": "Vant",
+      "properties": { "vant.path": { "type": "string", "default": "vant", "scope": "machine", "description": "The vant program. Use a full path if it is not on your PATH." } }
+    }
+  },
+  "capabilities": { "untrustedWorkspaces": { "supported": "limited", "description": "Without trust, only colours work. The compiler is not started." } }
+}

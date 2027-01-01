@@ -25,6 +25,7 @@ jobs:
       - run: node tests/wasm.mjs $VANT
       - run: node tests/docs.mjs $VANT
       - run: node tests/servers.mjs $VANT
+      - run: node tests/editor.cjs $VANT
       - run: node tests/robust.mjs $VANT 300
       - run: node tests/math.mjs $VANT
         if: runner.os == 'Windows'

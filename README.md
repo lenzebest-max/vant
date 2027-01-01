@@ -86,6 +86,8 @@ vant run
 vant build
 ```
 
+**VS Code:** download the `.vsix` file from the release page and run `code --install-extension` with it. It shows errors and fixes while you type. See [editors/vscode](editors/vscode).
+
 ## A short tour
 
 **Ownership.** Functions borrow their arguments. `mut` may change one, and `own` takes it.
@@ -222,6 +224,7 @@ Whether models really make fewer mistakes in Vant than in other languages has no
 | `playground/` | the compiler as WebAssembly |
 | `bench/` | benchmarks in Vant, Rust and C |
 | `tests/` | programs, expected errors, and the test scripts |
+| `editors/` | the extension for VS Code |
 | `docs/` | [guide](docs/GUIDE.md), [reference](docs/SPEC.md), [memory](docs/MEMORY.md), [how the compiler works](docs/ARCHITECTURE.md), [decisions](docs/DECISIONS.md) |
 
 Build and test it:

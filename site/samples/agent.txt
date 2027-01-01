@@ -21,4 +21,5 @@ $ vant check --json
  "message":"`crew` cannot be changed",
  "file":"play-error.vant","line":6,"column":5,"end_line":6,"end_column":9,
  "fix":{"title":"declare `var crew`",
-         "edits":[{"line":5,"column":5,"end_line":5,"end_column":8,"start":138,"end":141,"text":"var"}]}}
+         "edits":[{"line":5,"column":5,"end_line":5,"end_column":8,
+                    "start":138,"end":141,"text":"var"}]}}

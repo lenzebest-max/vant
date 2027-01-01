@@ -30,3 +30,6 @@ jobs:
           if [ "${{ matrix.name }}" = windows-x64 ]; then 7z a "$dir.zip" "$dir"; else tar czf "$dir.tar.gz" "$dir"; fi
           gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "Vant ${TAG#v}" --generate-notes || true
           gh release upload "$TAG" "$dir".[zt]* --clobber
+      - name: Editor extension
+        if: runner.os == 'Linux'
+        run: cd editors/vscode && npx --yes @vscode/vsce@3 package && gh release upload "$TAG" *.vsix --clobber

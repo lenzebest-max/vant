@@ -8,7 +8,7 @@ What is done, and what comes next, in order. Dates are not promised.
 - Ownership checks, views, shared ownership, read-only closures for threads
 - Three code generators, own linker for Windows and Linux, WebAssembly output
 - Standard library: files, time, random numbers, JSON, threads, network, HTTP, processes, regular expressions, checksums
-- Command line, packages from folders and Git, formatter, documentation, language server, agent server, profiler, memory report
+- Command line, packages from folders and Git, formatter, documentation, language server with an extension for VS Code, agent server, profiler, memory report
 - Benchmarks against Rust and C, with raw results
 - This website, built with Vant
 

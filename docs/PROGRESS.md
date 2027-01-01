@@ -12,7 +12,7 @@ Phase by phase, against the original plan:
 | Front end, types, ownership | done for 0.2 |
 | Code generation and linking | done for Windows x64, Linux x64 and WebAssembly |
 | Standard library | first version |
-| Tools, packages, editor server, agent server | first version; no editor extension and no installer |
+| Tools, packages, editor server, agent server | first version; the VS Code extension was tested against a stand-in, not in the editor; no installer |
 | Benchmarks against Rust and C | done, to be repeated on an idle computer |
 | Website and documentation | done for 0.2 |
 | Linux | programs and the compiler, tested; no HTTPS and no profiler |
@@ -40,6 +40,5 @@ Website: `cargo build --release -p playground --target wasm32-unknown-unknown`, 
 
 ## Next steps
 
-1. An editor extension that starts `vant lsp`
-2. Repeat the benchmarks on an idle computer and replace `bench/results.json`
-3. The first stage of Phantom: addresses, an HTML tokenizer and a document tree, tested against the public html5lib tests
+1. Repeat the benchmarks on an idle computer and replace `bench/results.json`
+2. The first stage of Phantom: addresses, an HTML tokenizer and a document tree, tested against the public html5lib tests
