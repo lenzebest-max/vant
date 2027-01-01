@@ -1,0 +1,33 @@
+fn a(i: int, j: int) -> f64 = 1.0 / ((i + j) * (i + j + 1) / 2 + i + 1) as f64
+fn times(v: List[f64], mut out: List[f64]) {
+    for i, mut x in out {
+        var sum = 0.0
+        for j, y in v { sum += a(i, j) * y }
+        x = sum
+    }
+}
+fn transposed(v: List[f64], mut out: List[f64]) {
+    for i, mut x in out {
+        var sum = 0.0
+        for j, y in v { sum += a(j, i) * y }
+        x = sum
+    }
+}
+fn main() {
+    let n = 2000
+    var u = [1.0 repeat n]
+    var v = [0.0 repeat n]
+    var t = [0.0 repeat n]
+    for _ in 0..10 {
+        times(u, mut t)
+        transposed(t, mut v)
+        times(v, mut t)
+        transposed(t, mut u)
+    }
+    var (uv, vv) = (0.0, 0.0)
+    for i in 0..n {
+        uv += u[i] * v[i]
+        vv += v[i] * v[i]
+    }
+    print("{(uv / vv).sqrt():.9}")
+}

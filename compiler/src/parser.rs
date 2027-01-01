@@ -378,8 +378,8 @@ impl Parser {
                 let mut pat = self.pat_one()?;
                 let mut index = None;
                 if self.eat(",") {
-                    let PK::Bind(n) = &pat.kind else { return self.err("expected a name for the index") };
-                    index = Some((n.clone(), pat.span));
+                    let n = match &pat.kind { PK::Bind(n) => n.clone(), PK::Wild => "_".into(), _ => return self.err("expected a name for the index") };
+                    index = Some((n, pat.span));
                     if conv == Conv::Borrow { conv = self.conv() }
                     pat = self.pat_one()?;
                 }
@@ -617,7 +617,11 @@ impl Parser {
                 self.i += 1;
                 let save = std::mem::replace(&mut self.no_brace, false);
                 let mut v = vec![]; let mut comma = false;
-                while !self.eat(")") { v.push(self.expr()?); if !self.eat(",") { self.want(")")?; break } comma = true }
+                while !self.eat(")") {
+                    let a = self.expr()?;
+                    v.push(if self.is("..") || self.is("..=") { let inc = self.is("..="); self.i += 1; let b = self.expr()?; Expr { span: a.span.to(b.span), kind: EK::Range(Box::new(a), Box::new(b), inc) } } else { a });
+                    if !self.eat(",") { self.want(")")?; break } comma = true
+                }
                 self.no_brace = save;
                 if v.len() == 1 && !comma { let mut e = v.pop().unwrap(); e.span = s.to(self.prev()); return Ok(e) }
                 EK::Tuple(v)

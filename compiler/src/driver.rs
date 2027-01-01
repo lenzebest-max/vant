@@ -67,6 +67,8 @@ impl Loaded {
         // Bodies reached through generic calls.
         let mut i = 0;
         while i < self.ck.insts.len() { let f = self.ck.insts[i].f; if !self.ck.mods[self.ck.fns[f as usize].module as usize].is_std && self.ck.fns[f as usize].ext.is_none() { self.ck.body(i as u32); } i += 1 }
+        // After a syntax error, names may be missing only because their line was skipped.
+        if self.ck.diags.iter().any(|d| d.code.starts_with("E01")) { self.ck.diags.retain(|d| d.code.starts_with("E01")) }
         self.lint();
         let src = &self.ck.src;
         self.ck.diags.sort_by_key(|d| (d.span.file, d.span.start, src.files.len()));

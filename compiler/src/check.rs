@@ -800,7 +800,13 @@ impl Ck {
                 if matches!(&*ty.k(), TyK::Ptr(_)) && x.ty == INT { self.need_unsafe(s, "making a pointer from a number") }
                 te(TK::Cast(Box::new(x)), ty)
             }
-            EK::Range(..) => self.e(Diag::new("E0211", s, "ranges are used in `for` loops, slices and patterns")),
+            // Outside loops and slices, a range is a list of numbers.
+            EK::Range(a, b, inc) => {
+                let Some(Def::Fn(f)) = self.prelude.get("rt_range").copied() else { return te(TK::Err, ERR) };
+                let arg = |e: Expr| Arg { name: None, mutable: false, e };
+                let b = if *inc { Expr { span: b.span, kind: EK::Bin(BinOp::Add, b.clone(), Box::new(Expr { span: b.span, kind: EK::Int(1) })) } } else { (**b).clone() };
+                self.call_fn(f, None, &[arg((**a).clone()), arg(b)], want, s, s, Subst::default())
+            }
             EK::If(c, a, b) => {
                 self.cx.scopes.push(vec![]);
                 let c = self.cond(c);

@@ -16,6 +16,7 @@ struct W<'a> {
     o: Vec<u8>, f: &'a Func, depth: u32, labels: HashMap<u32, u32>, slots: Vec<u32>, fp: u32, sc: u32, frame: u32,
 }
 pub fn emit(m: &Module) -> Result<Vec<u8>, String> {
+    if let Some(e) = m.exts.iter().find(|e| !matches!(e.lib.as_str(), "env" | "ucrtbase.dll" | "")) { return Err(format!("`{}` from {} is not available in WebAssembly: files, processes and sockets need a native program", e.name, e.lib)) }
     let mut at = STACK;
     let mut data_at = vec![];
     for d in &m.data { at = up(at, d.align.max(1)); data_at.push(at); at += (d.bytes.len() as u32).max(d.zero) }

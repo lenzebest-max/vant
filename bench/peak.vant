@@ -1,0 +1,28 @@
+// Runs a program with its output thrown away; prints nanoseconds and peak memory in bytes.
+extern "kernel32.dll" {
+    fn CreateProcessW(app: int, line: int, security: int, thread: int, inherit: i32, flags: u32, env: int, dir: int, startup: int, info: int) -> i32
+    fn WaitForSingleObject(handle: int, ms: u32) -> u32
+    fn K32GetProcessMemoryInfo(process: int, counters: int, size: u32) -> i32
+    fn QueryPerformanceCounter(out: int) -> i32
+    fn QueryPerformanceFrequency(out: int) -> i32
+}
+fn main() {
+    var line: List[u16] = []
+    for c in args()[1].bytes() { line.push(c as u16) }
+    line.push(0)
+    var startup = [0 repeat 13]
+    startup[0] = 104
+    startup[7] = 0x100 << 32
+    var info = [0, 0, 0]
+    var t = [0, 0, 0]
+    unsafe {
+        QueryPerformanceFrequency(t.ptr as int)
+        QueryPerformanceCounter(t.ptr as int + 8)
+        if CreateProcessW(0, line.ptr as int, 0, 0, 0, 0, 0, 0, startup.ptr as int, info.ptr as int) == 0 { panic("cannot start the program") }
+        WaitForSingleObject(info[0], 0xFFFFFFFF)
+        QueryPerformanceCounter(t.ptr as int + 16)
+    }
+    var m = [72, 0, 0, 0, 0, 0, 0, 0, 0]
+    unsafe { K32GetProcessMemoryInfo(info[0], m.ptr as int, 72) }
+    print("{(t[2] - t[1]) * 1000000000 / t[0]} {m[1]}")
+}

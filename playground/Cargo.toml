@@ -1,0 +1,11 @@
+[package]
+name = "playground"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+vantc = { path = "../compiler", default-features = false }

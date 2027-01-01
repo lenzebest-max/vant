@@ -38,6 +38,10 @@ fn main() {
     var total = 0
     for x in xs[1..3] { total += x }
     print("{total}")
+    var order = ["b": 2, "a": 1]
+    order["c"] = 3
+    for _, v in order { write("{v} ") }
+    print("{order.keys()} {order.values()} {order.entries()} {(1..=4)} {(0..3).map(|x| x * x)}")
 }
 //= 200 v1 none true v2
 //= 67 false v3
@@ -54,3 +58,4 @@ fn main() {
 //= 1.5
 //= 0a 1ñ 3b 
 //= 10
+//= 2 1 3 ["b", "a", "c"] [2, 1, 3] [("b", 2), ("a", 1), ("c", 3)] [1, 2, 3, 4] [0, 1, 4]

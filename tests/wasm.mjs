@@ -2,7 +2,7 @@
 import { readdirSync, readFileSync } from 'fs'; import { execFileSync } from 'child_process'; import path from 'path'
 const root = path.resolve(import.meta.dirname, '..'), vant = path.resolve(process.argv[2] ?? path.join(root, 'target/release/vant.exe')); let bad = 0, n = 0
 for (const f of readdirSync(path.join(root, 'tests/run')).filter(f => f.endsWith('.vant') && f.includes(process.argv[3] ?? ''))) {
-  const p = path.join(root, 'tests/run', f), src = readFileSync(p, 'utf8'); if (src.includes('//native')) continue
+  const p = path.join(root, 'tests/run', f), src = readFileSync(p, 'utf8'); if (src.includes('//native') || src.includes('//exit')) continue
   const out = path.join(root, 'tests/scratch/out', f + '.wasm'); let got = '', err = ''
   try {
     execFileSync(vant, ['build', p, '--target', 'wasm', '-o', out], { stdio: 'pipe' })

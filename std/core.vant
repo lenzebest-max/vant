@@ -229,6 +229,14 @@ fn rt_flush() {
     if rt_out.len > 0 { os_write(1, rt_out.ptr as int, rt_out.len) }
     rt_out.len = 0
 }
+/// The value of `(a..b)` outside a loop.
+fn rt_range(from: int, to: int) -> List[int] {
+    var v: List[int] = []
+    if to > from { v.reserve(to - from) }
+    for i in from..to { v.push(i) }
+    v
+}
+
 fn rt_finish() {
     rt_flush()
     if __profiling() { rt_prof_show() }
@@ -922,7 +930,7 @@ struct Map[K, V] {
 }
 
 impl Map[K, V] {
-    fn spot(self, key: K, hash: int) -> int {
+    private fn spot(self, key: K, hash: int) -> int {
         let n = self.table.len
         if n == 0 { return -1 }
         let mask = n - 1
@@ -936,12 +944,12 @@ impl Map[K, V] {
         }
         -1
     }
-    fn index(self, key: K) -> int {
+    private fn index(self, key: K) -> int {
         if self.len == 0 { return -1 }
         let i = self.spot(key, key.hash())
         if i < 0 { -1 } else { (self.table.ptr.load(i) & 0xFFFFFFFF) - 1 }
     }
-    fn rehash(mut self, size: int) {
+    private fn rehash(mut self, size: int) {
         var table: List[int] = [0 repeat size]
         let mask = size - 1
         for e in self.table {
@@ -953,7 +961,7 @@ impl Map[K, V] {
         }
         self.table = table
     }
-    fn insert_new(mut self, hash: int, own key: K, own value: V) {
+    private fn insert_new(mut self, hash: int, own key: K, own value: V) {
         if (self.len + 1) * 4 > self.table.len * 3 { self.rehash(if self.table.len == 0 { 8 } else { self.table.len * 2 }) }
         let mask = self.table.len - 1
         let tag = hash & 0xFFFFFFFF
@@ -964,12 +972,12 @@ impl Map[K, V] {
         self.len += 1
         self.table.ptr.store(i, tag << 32 | self.len)
     }
-    fn at(self, key: K, place: str) -> Ptr[V] {
+    private fn at(self, key: K, place: str) -> Ptr[V] {
         let i = self.index(key)
         if i < 0 { rt_panic_key(place) }
         self.vals.ptr.offset(i)
     }
-    fn slot(mut self, key: K) -> Ptr[V] {
+    private fn slot(mut self, key: K) -> Ptr[V] {
         let hash = key.hash()
         let s = self.spot(key, hash)
         if s >= 0 { return self.vals.ptr.offset((self.table.ptr.load(s) & 0xFFFFFFFF) - 1) }
@@ -984,6 +992,24 @@ impl Map[K, V] {
         self.vals[i]
     }
     fn has(self, key: K) -> bool = self.index(key) >= 0
+    /// The keys as a list, in order of insertion.
+    fn keys(self) -> List[K] {
+        var out: List[K] = []
+        for k, _ in self { out.push(k.copy()) }
+        out
+    }
+    /// The values as a list, in order of insertion.
+    fn values(self) -> List[V] {
+        var out: List[V] = []
+        for _, v in self { out.push(v.copy()) }
+        out
+    }
+    /// Keys and values as a list of pairs.
+    fn entries(self) -> List[(K, V)] {
+        var out: List[(K, V)] = []
+        for k, v in self { out.push((k.copy(), v.copy())) }
+        out
+    }
     /// Insert or replace a value. `map[key] = value` does the same.
     fn set(mut self, own key: K, own value: V) {
         let hash = key.hash()

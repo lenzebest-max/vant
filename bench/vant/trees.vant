@@ -1,0 +1,25 @@
+struct Tree {
+    left: Tree?
+    right: Tree?
+}
+fn build(depth: int) -> Tree = if depth == 0 { Tree(none, none) } else { Tree(.some(build(depth - 1)), .some(build(depth - 1))) }
+impl Tree {
+    fn count(self) -> int {
+        var n = 1
+        if let l = self.left { n += l.count() }
+        if let r = self.right { n += r.count() }
+        n
+    }
+}
+fn main() {
+    let max = 18
+    print("stretch {build(max + 1).count()}")
+    let long = build(max)
+    for d in (0..8).map(|i| 4 + i * 2) {
+        let times = 1 << (max - d + 4)
+        var total = 0
+        for _ in 0..times { total += build(d).count() }
+        print("{times} trees of depth {d}: {total}")
+    }
+    print("long {long.count()}")
+}

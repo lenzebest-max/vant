@@ -1,0 +1,16 @@
+// Count words and list the most frequent ones.
+fn main() {
+    var text = ""
+    var x = 1
+    for i in 0..3000000 {
+        x = (x * 1103515245 + 12345) % 2147483648
+        text.append("w{x / 65536 % 50000}")
+        text.append(if i % 12 == 11 { "\n" } else { " " })
+    }
+    var counts: Map[str, int] = [:]
+    for w in text.words() { counts[w] += 1 }
+    var top = counts.entries()
+    top.sort_by(|a, b| if a.1 != b.1 { a.1 > b.1 } else { a.0 < b.0 })
+    print("{counts.len}")
+    for i in 0..10 { print("{top[i].0} {top[i].1}") }
+}

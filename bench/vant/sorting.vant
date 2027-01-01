@@ -1,0 +1,12 @@
+fn main() {
+    var x = 12345
+    var xs: List[int] = []
+    for _ in 0..5000000 {
+        x = (x * 48271 + 11) % 2147483647
+        xs.push(x)
+    }
+    xs.sort()
+    var h = 0
+    for i, v in xs { if i % 500000 == 0 { h = (h * 31 + v) % 1000000007 } }
+    print(h)
+}
