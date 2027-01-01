@@ -810,6 +810,12 @@ impl Ck {
             EK::If(c, a, b) => {
                 self.cx.scopes.push(vec![]);
                 let c = self.cond(c);
+                // Library code can choose by type; the other branch may not even be valid for it.
+                if let (TCond::E(TE { k: TK::Bool(v), .. }), Some(el), true) = (&c, b, self.src.files[s.file as usize].is_std) {
+                    let r = if *v { self.value_block(a, want) } else if let EK::Block(b) = &el.kind { self.value_block(b, want) } else { self.check(el, want) };
+                    self.cx.scopes.pop();
+                    return r;
+                }
                 if b.is_none() {
                     let a = self.block(a, Ex::Discard);
                     self.cx.scopes.pop();

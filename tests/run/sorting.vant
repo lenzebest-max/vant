@@ -1,0 +1,43 @@
+import std.random
+fn check[T: Ord](own xs: List[T], name: str) {
+    let n = xs.len
+    var ys = xs.copy()
+    xs.sort()
+    ys.sort_by(|a, b| a < b)
+    for i in 1..n { if xs[i] < xs[i - 1] { print("{name}: wrong order at {i}") } }
+    print("{name} {n} {xs == ys}")
+}
+fn main() {
+    var r = random.seeded(7)
+    for n in [0, 1, 2, 24, 25, 26, 100, 1000, 20000] { check((0..n).map(|_| r.range(-1000000, 1000000)), "random") }
+    check((0..5000).map(|i| i), "sorted")
+    check((0..5000).map(|i| -i), "reversed")
+    check((0..5000).map(|i| i % 3), "few")
+    check((0..5000).map(|i| if i % 2 == 0 { i } else { 5000 - i }), "zigzag")
+    check((0..5000).map(|_| 7), "equal")
+    check((0..3000).map(|_| r.float()), "floats")
+    check((0..3000).map(|i| (i * 7919 % 256) as u8), "bytes")
+    check((0..300).map(|i| "k{i * 37 % 300}"), "texts")
+    var odd = [2.0, 0.0 / 0.0, 1.0]
+    for i in 0..50 { odd.push(if i % 3 == 0 { 0.0 / 0.0 } else { i as f64 }) }
+    odd.sort()
+    print(odd.len)
+}
+//= random 0 true
+//= random 1 true
+//= random 2 true
+//= random 24 true
+//= random 25 true
+//= random 26 true
+//= random 100 true
+//= random 1000 true
+//= random 20000 true
+//= sorted 5000 true
+//= reversed 5000 true
+//= few 5000 true
+//= zigzag 5000 true
+//= equal 5000 true
+//= floats 3000 true
+//= bytes 3000 true
+//= texts 300 true
+//= 53

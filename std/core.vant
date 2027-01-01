@@ -229,6 +229,85 @@ fn rt_flush() {
     if rt_out.len > 0 { os_write(1, rt_out.ptr as int, rt_out.len) }
     rt_out.len = 0
 }
+fn rt_middle[T: Ord](p: Ptr[T], a: int, b: int, c: int) -> int {
+    let (x, y, z) = (p.load(a), p.load(b), p.load(c))
+    if x < y { if y < z { b } else if x < z { c } else { a } } else { if x < z { a } else if y < z { c } else { b } }
+}
+/// Quicksort for numbers. The partition loop has no unpredictable branches.
+fn rt_quick[T: Ord](p: Ptr[T], from: int, to: int, depth: int) {
+    var lo = from
+    var hi = to
+    var left = depth
+    while hi - lo > 24 {
+        if left == 0 {
+            rt_heap_sort(p, lo, hi)
+            return
+        }
+        left -= 1
+        let n = hi - lo
+        var m = lo + n / 2
+        if n > 200 {
+            let e = n / 8
+            m = rt_middle(p, rt_middle(p, lo, lo + e, lo + 2 * e), rt_middle(p, m - e, m, m + e), rt_middle(p, hi - 1 - 2 * e, hi - 1 - e, hi - 1))
+        } else {
+            m = rt_middle(p, lo, m, hi - 1)
+        }
+        let v = p.load(m)
+        p.store(m, p.load(hi - 1))
+        var l = lo
+        for i in lo..hi - 1 {
+            let x = p.load(i)
+            p.store(i, p.load(l))
+            p.store(l, x)
+            l += (x < v) as int
+        }
+        p.store(hi - 1, p.load(l))
+        p.store(l, v)
+        if l == lo {
+            // The pivot is the smallest value: move everything equal to it to the front.
+            var k = lo + 1
+            for i in lo + 1..hi {
+                let x = p.load(i)
+                p.store(i, p.load(k))
+                p.store(k, x)
+                k += (not (v < x)) as int
+            }
+            lo = k
+        } else if l - lo < hi - l {
+            rt_quick(p, lo, l, left)
+            lo = l + 1
+        } else {
+            rt_quick(p, l + 1, hi, left)
+            hi = l
+        }
+    }
+    rt_insertion(p, lo, hi, |a, b| a < b)
+}
+fn rt_heap_sort[T: Ord](p: Ptr[T], lo: int, hi: int) {
+    let n = hi - lo
+    var i = n / 2
+    var end = n
+    while end > 1 {
+        if i > 0 { i -= 1 } else {
+            end -= 1
+            let t = p.load(lo)
+            p.store(lo, p.load(lo + end))
+            p.store(lo + end, t)
+        }
+        var at = i
+        let x = p.load(lo + at)
+        while true {
+            var c = at * 2 + 1
+            if c >= end { break }
+            if c + 1 < end and p.load(lo + c) < p.load(lo + c + 1) { c += 1 }
+            if not (x < p.load(lo + c)) { break }
+            p.store(lo + at, p.load(lo + c))
+            at = c
+        }
+        p.store(lo + at, x)
+    }
+}
+
 /// The value of `(a..b)` outside a loop.
 fn rt_range(from: int, to: int) -> List[int] {
     var v: List[int] = []
@@ -552,7 +631,15 @@ impl List[T] {
         self[best]
     }
     /// Sort in ascending order. Equal elements keep their order.
-    fn sort[T: Ord](mut self) { self.sort_by(|a, b| a < b) }
+    fn sort[T: Ord](mut self) {
+        if __is_num(T) {
+            // Equal numbers look the same, so their order does not matter.
+            self.detach()
+            rt_quick(self.ptr, 0, self.len, 2 * (64 - __clz(self.len | 1)))
+        } else {
+            self.sort_by(|a, b| a < b)
+        }
+    }
     /// Sort so that `less(a, b)` holds for neighbours. Equal elements keep their order.
     fn sort_by(mut self, less: fn(T, T) -> bool) {
         let n = self.len

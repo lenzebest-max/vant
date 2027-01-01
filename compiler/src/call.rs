@@ -282,9 +282,9 @@ impl Ck {
                 TE::new(TK::Print(n == "eprint", v), UNIT, s)
             }
             "__profiling" if args.is_empty() => TE::new(TK::Intrin("profiling", vec![], UNIT), BOOL, s),
-            "size_of" | "__needs_drop" | "__has_zero" | "__zero" if args.len() == 1 => {
+            "size_of" | "__is_num" | "__needs_drop" | "__has_zero" | "__zero" if args.len() == 1 => {
                 let t = match &args[0].e.kind { EK::Type(t) => self.ty(t), EK::Ident(x) => { let t = TypeExpr { kind: TyKind::Name(None, x.clone(), vec![]), span: args[0].e.span }; self.ty(&t) } _ => return Some(self.fail(Diag::new("E0211", args[0].e.span, "expected a type"))) };
-                match n { "__needs_drop" => TE::new(TK::Bool(!self.is_copy(t)), BOOL, s), "__has_zero" => TE::new(TK::Bool(self.has_zero(t)), BOOL, s), "__zero" => TE::new(TK::Intrin("zero", vec![], t), t, s), _ => TE::new(TK::Intrin("size_of", vec![], t), INT, s) }
+                match n { "__is_num" => TE::new(TK::Bool(t.is_num()), BOOL, s), "__needs_drop" => TE::new(TK::Bool(!self.is_copy(t)), BOOL, s), "__has_zero" => TE::new(TK::Bool(self.has_zero(t)), BOOL, s), "__zero" => TE::new(TK::Intrin("zero", vec![], t), t, s), _ => TE::new(TK::Intrin("size_of", vec![], t), INT, s) }
             }
             "take" if args.len() == 1 => {
                 let t = self.check(&args[0].e, Ex::Any);
