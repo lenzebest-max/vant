@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Decisions - Vant</title>
+<meta name="description" content="Vant documentation: Decisions">
+<meta property="og:title" content="Decisions - Vant">
+<meta property="og:description" content="Vant documentation: Decisions">
+<meta name="theme-color" content="#dfe9ee">
+<link rel="icon" href="icon.svg">
+<link rel="preload" href="familjen-grotesk.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+<a class="logo" href="index.html" aria-label="Vant home"><svg class="" viewBox="0 0 60 40" aria-hidden="true"><polygon points="0 0 60 0 60 40 0 40" fill="rgb(255 255 255)"/><polygon points="0 0 8 0 60 34.7 60 40 52 40 0 5.3" fill="rgb(226 24 54)"/><polygon points="60 0 52 0 0 34.7 0 40 8 40 60 5.3" fill="rgb(226 24 54)"/></svg><svg class="" viewBox="0 0 60 40" aria-hidden="true"><polygon points="0 0 30 0 30 40 0 40" fill="rgb(255 255 255)"/><polygon points="30 0 60 0 45 20 60 40 30 40" fill="rgb(0 71 187)"/></svg><svg class="" viewBox="0 0 60 40" aria-hidden="true"><polygon points="0 0 60 0 60 40 0 40" fill="rgb(255 255 255)"/><polygon points="0 0 15 0 15 10 0 10" fill="rgb(0 71 187)"/><polygon points="30 0 45 0 45 10 30 10" fill="rgb(0 71 187)"/><polygon points="15 10 30 10 30 20 15 20" fill="rgb(0 71 187)"/><polygon points="45 10 60 10 60 20 45 20" fill="rgb(0 71 187)"/><polygon points="0 20 15 20 15 30 0 30" fill="rgb(0 71 187)"/><polygon points="30 20 45 20 45 30 30 30" fill="rgb(0 71 187)"/><polygon points="15 30 30 30 30 40 15 40" fill="rgb(0 71 187)"/><polygon points="45 30 60 30 60 40 45 40" fill="rgb(0 71 187)"/></svg><svg class="" viewBox="0 0 60 40" aria-hidden="true"><polygon points="0 0 20 0 20 40 0 40" fill="rgb(226 24 54)"/><polygon points="20 0 40 0 40 40 20 40" fill="rgb(255 255 255)"/><polygon points="40 0 60 0 60 40 40 40" fill="rgb(0 71 187)"/></svg><span>Vant</span></a>
+<nav aria-label="Main"><a href="index.html#language">Language</a><a href="index.html#playground">Playground</a><a href="index.html#speed">Speed</a><a href="guide.html">Docs</a><a href="https://github.com/lenzebest-max/vant">GitHub</a></nav>
+</header>
+<div class=docs><nav class=side aria-label=Documentation><ul><li><a href="guide.html">Guide</a></li><li><a href="library.html">Library</a></li><li><a href="spec.html">Language reference</a></li><li><a href="memory.html">Memory</a></li><li><a href="vant-agent-guide.html">Agent guide</a></li><li><a href="benchmarks.html">Benchmarks</a></li><li><a href="limitations.html">Limitations</a></li><li><a href="architecture.html">Inside the compiler</a></li><li><a href="decisions.html" aria-current=page>Decisions</a><ul><li><a href="#newlines-end-statements">Newlines end statements</a></li><li><a href="#borrowing-without-marks">Borrowing without marks</a></li><li><a href="#views-instead-of-lifetimes">Views instead of lifetimes</a></li><li><a href="#one-way-to-write-each-thing">One way to write each thing</a></li><li><a href="#square-brackets-for-types">Square brackets for types</a></li><li><a href="#errors-are-values">Errors are values</a></li><li><a href="#copies-are-visible">Copies are visible</a></li><li><a href="#generic-code-is-checked-when-used">Generic code is checked when used</a></li><li><a href="#own-linker">Own linker</a></li><li><a href="#llvm-through-text">LLVM through text</a></li><li><a href="#overflow-is-checked-while-developing">Overflow is checked while developing</a></li></ul></li><li><a href="roadmap.html">Roadmap</a></li></ul></nav><main id=main class=text><h1 id="decisions">Decisions</h1>
+<p>The choices that shape Vant, what they cost, and what was left out.</p>
+<h2 id="newlines-end-statements">Newlines end statements</h2>
+<p>Fewer tokens and nothing to forget. The cost is a rule about when a line continues, which is written down in the <a href="spec.html">reference</a>.</p>
+<h2 id="borrowing-without-marks">Borrowing without marks</h2>
+<p>Go and Swift hide copies, and Rust marks each borrow with <code>&amp;</code>. In Vant a parameter is borrowed unless it says <code>mut</code> or <code>own</code>. Reading code stays quiet, and the two cases that matter to a caller are visible: <code>mut</code> appears at the call as well. The cost is that <code>own</code> parameters are only visible in the signature; the compiler explains them when a moved value is used again.</p>
+<h2 id="views-instead-of-lifetimes">Views instead of lifetimes</h2>
+<p>Rust can store references in structs, and pays with lifetime parameters. Vant does not let a view be stored, so no lifetime ever has to be written. Programs that need stored references use indices or copies. This is the largest loss of expressive power in the language, and it was taken on purpose.</p>
+<h2 id="one-way-to-write-each-thing">One way to write each thing</h2>
+<p>Names have a fixed form, type arguments always use square brackets, there is one kind of text and one formatter without options. Less choice means less to decide, for people and for models.</p>
+<h2 id="square-brackets-for-types">Square brackets for types</h2>
+<p><code>List[int]</code> can be parsed without knowing what the names mean. <code>List&lt;int&gt;</code> cannot always.</p>
+<h2 id="errors-are-values">Errors are values</h2>
+<p><code>T!</code> has a fixed error type with a message and a code. Typed errors were left out: most programs print or pass on errors, and a fixed type removes conversions. When the kind of failure matters, return an enum.</p>
+<h2 id="copies-are-visible">Copies are visible</h2>
+<p>Anything that allocates a copy says <code>.copy()</code>. Printing and comparing are automatic, because they have one obvious meaning.</p>
+<h2 id="generic-code-is-checked-when-used">Generic code is checked when used</h2>
+<p>Like C++ templates and Zig, and unlike Rust. It keeps the compiler small and the signatures short. The cost is that mistakes in an unused generic function are found late; a warning points at such functions.</p>
+<h2 id="own-linker">Own linker</h2>
+<p>Calling the system linker takes longer than compiling a small program and needs Visual Studio or MinGW on the machine. Writing the executable directly took about 500 lines and made small, reproducible files easy.</p>
+<h2 id="llvm-through-text">LLVM through text</h2>
+<p>The compiler calls <code>opt</code> and <code>llc</code> as programs instead of linking the LLVM library. Builds are somewhat slower, but the compiler stays small, builds in under a minute and works without LLVM.</p>
+<h2 id="overflow-is-checked-while-developing">Overflow is checked while developing</h2>
+<p>Checks stay on in <code>run</code> and <code>test</code>, and release builds wrap, as in Rust. Index checks and contracts are always on.</p>
+</main></div><footer>
+<p>Vant is free and open source under the MIT licence. This site was written by a Vant program, and the flags, the code colours and the playground run as WebAssembly made by the Vant compiler (59 KB). About 200 lines of JavaScript connect them to the browser.</p>
+<p>Vant is not related to the Vue component library of the same name.</p>
+<nav aria-label="Footer"><a href="guide.html">Guide</a><a href="library.html">Library</a><a href="limitations.html">Limitations</a><a href="https://github.com/lenzebest-max/vant">Source</a></nav>
+</footer>
+</body>
+</html>

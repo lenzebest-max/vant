@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Roadmap - Vant</title>
+<meta name="description" content="Vant documentation: Roadmap">
+<meta property="og:title" content="Roadmap - Vant">
+<meta property="og:description" content="Vant documentation: Roadmap">
+<meta name="theme-color" content="#dfe9ee">
+<link rel="icon" href="icon.svg">
+<link rel="preload" href="familjen-grotesk.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+<a class="logo" href="index.html" aria-label="Vant home"><svg class="" viewBox="0 0 60 40" aria-hidden="true"><polygon points="0 0 60 0 60 40 0 40" fill="rgb(255 255 255)"/><polygon points="0 0 8 0 60 34.7 60 40 52 40 0 5.3" fill="rgb(226 24 54)"/><polygon points="60 0 52 0 0 34.7 0 40 8 40 60 5.3" fill="rgb(226 24 54)"/></svg><svg class="" viewBox="0 0 60 40" aria-hidden="true"><polygon points="0 0 30 0 30 40 0 40" fill="rgb(255 255 255)"/><polygon points="30 0 60 0 45 20 60 40 30 40" fill="rgb(0 71 187)"/></svg><svg class="" viewBox="0 0 60 40" aria-hidden="true"><polygon points="0 0 60 0 60 40 0 40" fill="rgb(255 255 255)"/><polygon points="0 0 15 0 15 10 0 10" fill="rgb(0 71 187)"/><polygon points="30 0 45 0 45 10 30 10" fill="rgb(0 71 187)"/><polygon points="15 10 30 10 30 20 15 20" fill="rgb(0 71 187)"/><polygon points="45 10 60 10 60 20 45 20" fill="rgb(0 71 187)"/><polygon points="0 20 15 20 15 30 0 30" fill="rgb(0 71 187)"/><polygon points="30 20 45 20 45 30 30 30" fill="rgb(0 71 187)"/><polygon points="15 30 30 30 30 40 15 40" fill="rgb(0 71 187)"/><polygon points="45 30 60 30 60 40 45 40" fill="rgb(0 71 187)"/></svg><svg class="" viewBox="0 0 60 40" aria-hidden="true"><polygon points="0 0 20 0 20 40 0 40" fill="rgb(226 24 54)"/><polygon points="20 0 40 0 40 40 20 40" fill="rgb(255 255 255)"/><polygon points="40 0 60 0 60 40 40 40" fill="rgb(0 71 187)"/></svg><span>Vant</span></a>
+<nav aria-label="Main"><a href="index.html#language">Language</a><a href="index.html#playground">Playground</a><a href="index.html#speed">Speed</a><a href="guide.html">Docs</a><a href="https://github.com/lenzebest-max/vant">GitHub</a></nav>
+</header>
+<div class=docs><nav class=side aria-label=Documentation><ul><li><a href="guide.html">Guide</a></li><li><a href="library.html">Library</a></li><li><a href="spec.html">Language reference</a></li><li><a href="memory.html">Memory</a></li><li><a href="vant-agent-guide.html">Agent guide</a></li><li><a href="benchmarks.html">Benchmarks</a></li><li><a href="limitations.html">Limitations</a></li><li><a href="architecture.html">Inside the compiler</a></li><li><a href="decisions.html">Decisions</a></li><li><a href="roadmap.html" aria-current=page>Roadmap</a><ul><li><a href="#done-in-01">Done in 0.1</a></li><li><a href="#next">Next</a></li><li><a href="#later">Later</a></li></ul></li></ul></nav><main id=main class=text><h1 id="roadmap">Roadmap</h1>
+<p>What is done, and what comes next, in order. Dates are not promised.</p>
+<h2 id="done-in-01">Done in 0.1</h2>
+<ul><li>Language core: types, generics, traits, enums, patterns, closures, errors, contracts, tests</li><li>Ownership checks, views, shared ownership, read-only closures for threads</li><li>Three code generators, own linker for Windows, WebAssembly output</li><li>Standard library: files, time, random numbers, JSON, threads, network, HTTP, processes, regular expressions, checksums</li><li>Command line, packages from folders and Git, formatter, documentation, language server, agent server, profiler, memory report</li><li>Benchmarks against Rust and C, with raw results</li><li>This website, built with Vant</li></ul>
+<h2 id="next">Next</h2>
+<ol><li>Linux: a standard library on top of system calls, and the same tests</li><li>Trait objects and closures that can be stored</li><li>Checking generic functions without using them</li><li>Channels, then async functions with structured lifetimes</li><li>Functions that run at compile time</li><li>Debug information for stepping through a program</li><li>The experiment: how often do AI models get a program right the first time in Vant, Rust, Go, Python and C++, and with how many tokens</li></ol>
+<h2 id="later">Later</h2>
+<ul><li>The compiler written in Vant, checked by comparing its output with the Rust version</li><li><strong>Phantom</strong>, a browser engine for agents written in Vant: network, HTML and DOM first, then JavaScript, layout and pictures. Nothing of Phantom exists yet.</li></ul>
+</main></div><footer>
+<p>Vant is free and open source under the MIT licence. This site was written by a Vant program, and the flags, the code colours and the playground run as WebAssembly made by the Vant compiler (59 KB). About 200 lines of JavaScript connect them to the browser.</p>
+<p>Vant is not related to the Vue component library of the same name.</p>
+<nav aria-label="Footer"><a href="guide.html">Guide</a><a href="library.html">Library</a><a href="limitations.html">Limitations</a><a href="https://github.com/lenzebest-max/vant">Source</a></nav>
+</footer>
+</body>
+</html>

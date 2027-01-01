@@ -1,0 +1,116 @@
+@font-face { font-family: "Familjen Grotesk"; src: url(familjen-grotesk.woff2) format("woff2"); font-weight: 400 700; font-display: swap }
+@font-face { font-family: "Sometype Mono"; src: url(sometype-mono.woff2) format("woff2"); font-weight: 400 700; font-display: swap }
+:root {
+  --sky: #dfe9ee; --mist: #eef4f6; --paper: #fff; --ink: #0b1b42; --soft: #43527a; --line: #b9c9d3; --navy: #0a1c4a;
+  --blue: #0047bb; --red: #e21836; --green: #1b8a6b; --yellow: #ffcd00;
+  --page: min(1280px, 100vw - 2 * clamp(20px, 4vw, 56px)); --left: 40%; --gap: clamp(28px, 4vw, 64px);
+  --mono: "Sometype Mono", ui-monospace, Consolas, monospace;
+  color-scheme: light;
+}
+* { box-sizing: border-box }
+html { scroll-behavior: smooth; scroll-padding-top: 24px; -webkit-text-size-adjust: 100% }
+body { margin: 0; background: linear-gradient(#cfdfe7, var(--sky) 620px); color: var(--ink); font: 400 1.125rem/1.55 "Familjen Grotesk", "Segoe UI", sans-serif }
+h1, h2, h3, h4, p { margin: 0 }
+h1, h2 { font-weight: 700; letter-spacing: -.03em; line-height: 1; text-wrap: balance }
+h1 { font-size: clamp(3rem, 6.6vw, 6rem); line-height: .94; letter-spacing: -.045em }
+h2 { font-size: clamp(2rem, 3.6vw, 3.1rem) }
+a { color: var(--blue); text-underline-offset: .18em; text-decoration-thickness: 1px }
+a:hover { text-decoration-thickness: 2px }
+:focus-visible { outline: 3px solid var(--blue); outline-offset: 3px }
+code, pre { font-family: var(--mono) }
+p code, li code, td code, h2 code, h3 code { font-size: .92em; background: #ffffffb0; padding: .08em .3em; border-radius: 3px }
+.skip { position: absolute; left: -999px } .skip:focus { left: 16px; top: 16px; background: var(--paper); padding: 8px 14px; z-index: 9 }
+.small { font-size: .95rem; color: var(--soft) }
+
+.top { width: var(--page); margin: auto; display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 22px 0; position: relative; z-index: 2 }
+.logo { display: flex; align-items: center; gap: 4px; color: var(--ink); text-decoration: none; font-weight: 700; font-size: 1.35rem; letter-spacing: -.02em }
+.logo svg { width: 27px; height: 18px } .logo span { margin-left: 8px }
+.top nav { display: flex; flex-wrap: wrap; gap: 4px 26px } .top nav a { color: var(--ink); text-decoration: none } .top nav a:hover { text-decoration: underline }
+
+/* One rope runs down the page. Words are on its left, flags and code on its right. */
+main#main:not(.text) { position: relative }
+main#main:not(.text)::before { content: ""; position: absolute; z-index: 0; top: -90px; bottom: 0; width: 3px; left: calc((100vw - var(--sb, 0px) - var(--page)) / 2 + var(--page) * .4); background: repeating-linear-gradient(-32deg, #8b7a55 0 3px, #c9b98f 3px 6px); border-radius: 2px }
+.hero, .what, .part { width: var(--page); margin: auto; display: grid; grid-template-columns: var(--left) 1fr; position: relative }
+.say { padding-right: var(--gap) }
+.show { min-width: 0; position: relative }
+.hero { min-height: min(820px, 100vh - 84px) }
+.hero .say { padding-top: clamp(28px, 9vh, 96px); display: flex; flex-direction: column; align-items: flex-start; gap: 28px }
+.lead { font-size: clamp(1.15rem, 1.6vw, 1.375rem); line-height: 1.45; max-width: 31em }
+.go { display: flex; flex-wrap: wrap; gap: 12px }
+.button { display: inline-block; background: var(--blue); color: #fff; text-decoration: none; font-weight: 600; padding: .7em 1.25em; border-radius: 3px }
+.button:hover { background: #003a99 } .button.plain { background: none; color: var(--ink); box-shadow: inset 0 0 0 2px var(--ink) } .button.plain:hover { background: var(--ink); color: #fff }
+.word { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; margin-top: 6px }
+.word input { font: 700 1.6rem/1 "Familjen Grotesk", sans-serif; letter-spacing: .04em; color: var(--ink); width: 7.2em; padding: 6px 2px; border: 0; border-bottom: 3px solid var(--ink); background: none; border-radius: 0 }
+.word input:focus { outline: none; border-color: var(--blue) }
+#hoist { position: absolute; left: 1px; top: 0; width: 100%; height: 100%; touch-action: pan-y }
+
+/* A first look at the code, in the open sky beside the flags. */
+.hero .sample { position: absolute; right: 0; top: clamp(28px, 9vh, 96px); width: min(410px, 54%); margin: 0 }
+@media (max-width: 1180px) { .hero .sample { display: none } }
+
+.what { padding: 72px 0 24px } .what p { font-size: clamp(1.15rem, 1.6vw, 1.375rem); max-width: 34em; padding-left: 36px }
+.part { padding: 72px 0 40px }
+@media (min-width: 861px) { .part .say { position: sticky; top: 56px; align-self: start } }
+.part .say { display: flex; flex-direction: column; gap: 18px } .part .say p { max-width: 30em }
+.flag { position: relative; width: 168px; height: 92px; margin: -8px 0 22px 2px }
+.flag .still { position: absolute; left: 4px; top: 8px; width: 114px; height: 76px } .flag canvas { position: absolute; left: 0; top: -14px } .flag.live .still { display: none }
+.sample, .chart, .numbers, .kit, .key, .part .show > .small, .part .show > .go, .part .show > .scroll { margin-left: 36px }
+.sample { background: var(--paper); border-radius: 4px; overflow: hidden }
+pre { margin: 0; font-size: .9375rem; line-height: 1.6; tab-size: 4; overflow-x: auto }
+pre.code { padding: 22px 24px }
+pre code i, .editor i { font-style: normal }
+i.k { color: var(--blue); font-weight: 600 } i.t { color: #7a3d00 } i.s { color: #b3102a } i.h { color: var(--soft) } i.n { color: #0b7157 } i.c { color: #64719a } i.f { font-weight: 600 }
+.tools { display: flex; align-items: center; gap: 8px; padding: 0 24px 16px }
+button, select { font: 600 1rem/1 "Familjen Grotesk", sans-serif; color: var(--ink); background: var(--mist); border: 0; border-radius: 3px; padding: .6em 1em; cursor: pointer } button:hover { background: #d9e6ec }
+button.run { background: var(--ink); color: #fff } button.run:hover { background: var(--blue) }
+.took { color: var(--soft); font-size: .95rem; margin-left: 8px }
+pre.output { background: var(--mist); padding: 16px 24px; white-space: pre; max-height: 420px; overflow: auto }
+pre.output.bad { box-shadow: inset 4px 0 0 var(--red) }
+
+.play { background: var(--navy); color: #fff; margin: 72px 0 40px; position: relative; z-index: 1; padding: 72px 0 }
+.inner { width: var(--page); margin: auto }
+.intro { display: grid; grid-template-columns: var(--left) 1fr; align-items: end; gap: 16px 0 } .intro p { padding-left: 36px; max-width: 38em; color: #d6e0f5 }
+.bar-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 36px 0 14px } .bar-tools .run { background: var(--yellow); color: var(--ink) } .bar-tools .run:hover { background: #ffdf5c } .bar-tools .format, .bar-tools select { background: #213668; color: #fff } .bar-tools .format:hover { background: #2f4885 } .bar-tools label { margin-left: 8px } .bar-tools select { margin-left: 8px } .bar-tools .took { color: #b9c7e6 }
+.play :focus-visible { outline-color: var(--yellow) }
+.desk { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); height: 600px; border-radius: 4px; overflow: hidden }
+.editor { position: relative; background: var(--paper); color: var(--ink); overflow: hidden }
+.editor pre, .editor textarea { position: absolute; inset: 0; margin: 0; padding: 22px 24px; font: 400 .9375rem/1.6 var(--mono); letter-spacing: 0; white-space: pre; overflow: auto; border: 0; tab-size: 4 }
+.editor pre { pointer-events: none; overflow: hidden } .editor code { font: inherit } .editor i { font-weight: inherit }
+.editor textarea { background: none; color: transparent; caret-color: var(--ink); resize: none; width: 100%; height: 100%; outline-offset: -3px }
+.editor textarea::selection { background: #0047bb33 }
+.play pre.output { background: #07143a; color: #e6edfb; max-height: none; padding: 22px 24px }
+
+.part.wide { row-gap: 32px }
+.key { display: flex; align-items: center; gap: 8px; margin-bottom: 18px } .dot { width: 12px; height: 12px; border-radius: 2px; margin-left: 14px } .dot:first-child { margin-left: 0 }
+.vant { background: var(--blue) } .rust { background: var(--red) } .c { background: var(--green) } i.c { background: none }
+.chart { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 34px 40px; background: var(--paper); border-radius: 4px; padding: 28px }
+.group h4 { font-size: 1.125rem; line-height: 1.2 } .group p { color: var(--soft); font-size: .95rem; margin: 2px 0 10px }
+.row { display: grid; grid-template-columns: 44px 1fr; align-items: center; height: 24px; font-size: .95rem } .who { color: var(--soft) }
+.track { display: flex; align-items: center; gap: 8px; padding-right: 74px } .bar { height: 14px; border-radius: 0 4px 4px 0; min-width: 2px; flex: none } .value { white-space: nowrap; font-variant-numeric: tabular-nums }
+.numbers { margin-top: 18px } summary { cursor: pointer; font-weight: 600; padding: 8px 0 }
+.scroll { overflow-x: auto; background: var(--paper); border-radius: 4px }
+table { border-collapse: collapse; width: 100%; font-size: 1rem; font-variant-numeric: tabular-nums } th, td { text-align: left; padding: 10px 16px; border-bottom: 1px solid #e1e9ed; vertical-align: top } tr:last-child > * { border-bottom: 0 }
+.numbers td { white-space: nowrap } .facts td { font-weight: 600; font-size: 1.15rem; white-space: nowrap } .facts tbody th { font-weight: 400 } .facts.left td { font-weight: 400; font-size: 1rem; white-space: normal } .facts.left th { font-weight: 600; white-space: nowrap } .part .show > .small { margin-top: 14px }
+.kit { display: grid; grid-template-columns: max-content 1fr; gap: 0; margin-top: 0; margin-bottom: 0; background: var(--paper); border-radius: 4px; padding: 14px 24px } .kit dt { font-family: var(--mono); font-weight: 600; font-size: .9375rem; line-height: 1.8; padding: 5px 28px 5px 0 } .kit dd { margin: 0; padding: 5px 0 }
+.part .show > .go { margin-bottom: 22px } .last { padding-bottom: 96px }
+
+footer { position: relative; z-index: 1; background: var(--ink); color: #c9d5ef; padding: 48px max(20px, (100vw - var(--page)) / 2); font-size: 1rem; display: grid; gap: 14px } footer p { max-width: 46em } footer nav { display: flex; gap: 24px; flex-wrap: wrap } footer a { color: #fff }
+
+.docs { width: var(--page); margin: 24px auto 96px; display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 56px; align-items: start }
+.side { position: sticky; top: 24px; max-height: calc(100vh - 48px); overflow: auto } .side ul { list-style: none; margin: 0; padding: 0 } .side a { display: block; padding: 5px 0 5px 14px; color: var(--ink); text-decoration: none; border-left: 3px solid #c9b98f } .side a:hover { text-decoration: underline } .side a[aria-current] { font-weight: 700; border-color: var(--blue) } .side ul ul a { padding-left: 28px; font-size: .95rem; color: var(--soft) }
+.text { max-width: 780px; display: flow-root } .text > * { margin: 0 0 18px } .text h1 { font-size: clamp(2.4rem, 4.6vw, 3.6rem); margin-bottom: 26px } .text h2 { font-size: 1.9rem; margin: 52px 0 16px; letter-spacing: -.02em } .text h3 { font-size: 1.3rem; margin: 32px 0 10px } .text li { margin-bottom: 6px } .text pre.code { background: var(--paper); border-radius: 4px } .text blockquote { margin-left: 0; padding: 14px 20px; background: var(--paper); border-left: 4px solid var(--yellow) } .text ul, .text ol { padding-left: 1.3em }
+
+@media (max-width: 860px) {
+  :root { --left: 0% }
+  .top { flex-direction: column; align-items: flex-start; gap: 12px; padding: 18px 0 } .top nav { gap: 2px 20px; padding-left: 10px } .logo { padding-left: 10px }
+  main#main:not(.text)::before { left: clamp(20px, 4vw, 56px); top: -110px; margin-left: -12px }
+  .hero, .what, .part, .intro { grid-template-columns: minmax(0, 1fr) }
+  .hero { min-height: 0 } .hero .say { padding-top: 20px } .hero .show { height: 128vw; max-height: 640px; margin-top: 28px } #hoist { left: -11px }
+  .say { padding-right: 0; padding-left: 10px } .part { padding: 48px 0 24px } .part .show { margin-top: 26px } .what { padding: 40px 0 8px; gap: 18px }
+  .what p, .intro p { padding-left: 10px } .flag { margin-left: -11px }
+  .sample, .chart, .numbers, .kit, .key, .part .show > .small, .part .show > .go, .part .show > .scroll { margin-left: 10px }
+  pre.code, pre.output, .tools { padding-left: 16px; padding-right: 16px } pre { font-size: .875rem } .chart { padding: 20px 16px }
+  .desk { grid-template-columns: minmax(0, 1fr); grid-template-rows: 420px 280px; height: auto } .play { padding: 48px 0 }
+  .docs { grid-template-columns: minmax(0, 1fr); gap: 28px } .side { position: static; max-height: none } .side ul ul { display: none } .side nav > ul, .side > ul { columns: 2; column-gap: 12px } .kit { grid-template-columns: 1fr } .kit dt { padding-bottom: 0 } .kit dd { padding-top: 0 }
+}
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto } }

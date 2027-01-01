@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Guide - Vant</title>
+<meta name="description" content="Vant documentation: Guide">
+<meta property="og:title" content="Guide - Vant">
+<meta property="og:description" content="Vant documentation: Guide">
+<meta name="theme-color" content="#dfe9ee">
+<link rel="icon" href="icon.svg">
+<link rel="preload" href="familjen-grotesk.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+<a class="logo" href="index.html" aria-label="Vant home"><svg class="" viewBox="0 0 60 40" aria-hidden="true"><polygon points="0 0 60 0 60 40 0 40" fill="rgb(255 255 255)"/><polygon points="0 0 8 0 60 34.7 60 40 52 40 0 5.3" fill="rgb(226 24 54)"/><polygon points="60 0 52 0 0 34.7 0 40 8 40 60 5.3" fill="rgb(226 24 54)"/></svg><svg class="" viewBox="0 0 60 40" aria-hidden="true"><polygon points="0 0 30 0 30 40 0 40" fill="rgb(255 255 255)"/><polygon points="30 0 60 0 45 20 60 40 30 40" fill="rgb(0 71 187)"/></svg><svg class="" viewBox="0 0 60 40" aria-hidden="true"><polygon points="0 0 60 0 60 40 0 40" fill="rgb(255 255 255)"/><polygon points="0 0 15 0 15 10 0 10" fill="rgb(0 71 187)"/><polygon points="30 0 45 0 45 10 30 10" fill="rgb(0 71 187)"/><polygon points="15 10 30 10 30 20 15 20" fill="rgb(0 71 187)"/><polygon points="45 10 60 10 60 20 45 20" fill="rgb(0 71 187)"/><polygon points="0 20 15 20 15 30 0 30" fill="rgb(0 71 187)"/><polygon points="30 20 45 20 45 30 30 30" fill="rgb(0 71 187)"/><polygon points="15 30 30 30 30 40 15 40" fill="rgb(0 71 187)"/><polygon points="45 30 60 30 60 40 45 40" fill="rgb(0 71 187)"/></svg><svg class="" viewBox="0 0 60 40" aria-hidden="true"><polygon points="0 0 20 0 20 40 0 40" fill="rgb(226 24 54)"/><polygon points="20 0 40 0 40 40 20 40" fill="rgb(255 255 255)"/><polygon points="40 0 60 0 60 40 40 40" fill="rgb(0 71 187)"/></svg><span>Vant</span></a>
+<nav aria-label="Main"><a href="index.html#language">Language</a><a href="index.html#playground">Playground</a><a href="index.html#speed">Speed</a><a href="guide.html">Docs</a><a href="https://github.com/lenzebest-max/vant">GitHub</a></nav>
+</header>
+<div class=docs><nav class=side aria-label=Documentation><ul><li><a href="guide.html" aria-current=page>Guide</a><ul><li><a href="#first-program">First program</a></li><li><a href="#values-and-types">Values and types</a></li><li><a href="#functions">Functions</a></li><li><a href="#lists-maps-and-sets">Lists, maps and sets</a></li><li><a href="#values-that-may-be-missing">Values that may be missing</a></li><li><a href="#errors">Errors</a></li><li><a href="#structs-enums-and-methods">Structs, enums and methods</a></li><li><a href="#who-owns-what">Who owns what</a></li><li><a href="#tests">Tests</a></li><li><a href="#files-and-packages">Files and packages</a></li><li><a href="#finding-problems">Finding problems</a></li></ul></li><li><a href="library.html">Library</a></li><li><a href="spec.html">Language reference</a></li><li><a href="memory.html">Memory</a></li><li><a href="vant-agent-guide.html">Agent guide</a></li><li><a href="benchmarks.html">Benchmarks</a></li><li><a href="limitations.html">Limitations</a></li><li><a href="architecture.html">Inside the compiler</a></li><li><a href="decisions.html">Decisions</a></li><li><a href="roadmap.html">Roadmap</a></li></ul></nav><main id=main class=text><h1 id="guide">Guide</h1>
+<p>This guide takes you from nothing to small, complete programs. Every code block that says <code>vant</code> is compiled by the test suite.</p>
+<h2 id="first-program">First program</h2>
+<p>Create a project, run it, and build a program you can give to someone else:</p>
+<pre class=code><code>vant new hello
+cd hello
+vant run
+vant build
+</code></pre>
+<p><code>vant run</code> builds quickly and checks for arithmetic overflow. <code>vant build</code> optimizes; the result is in <code>build/release</code>. You can also run a single file with <code>vant run file.vant</code>.</p>
+<pre class=code><code><i class=k>fn</i> <i class=f>main</i>() {
+    <i class=f>print</i>(<i class=s>&quot;Hello, world!&quot;</i>)
+}
+</code></pre>
+<p>Statements end at the end of the line. There are no semicolons, and conditions need no parentheses.</p>
+<h2 id="values-and-types">Values and types</h2>
+<p><code>let</code> names a value. <code>var</code> names a value that can change.</p>
+<pre class=code><code><i class=k>fn</i> <i class=f>main</i>() {
+    <i class=k>let</i> name = <i class=s>&quot;Nina&quot;</i>       <i class=c>// str</i>
+    <i class=k>let</i> age = <i class=n>41</i>            <i class=c>// int, 64 bits</i>
+    <i class=k>let</i> height = <i class=n>1.72</i>       <i class=c>// f64</i>
+    <i class=k>var</i> visits = <i class=n>0</i>
+    visits += <i class=n>1</i>
+    <i class=f>print</i>(<i class=s>&quot;</i><i class=h>{</i>name<i class=h>}</i><i class=s>, </i><i class=h>{</i>age<i class=h>}</i><i class=s>, </i><i class=h>{</i>height:.<i class=n>1</i><i class=h>}</i><i class=s> m, visit </i><i class=h>{</i>visits<i class=h>}</i><i class=s>&quot;</i>)
+}
+</code></pre>
+<p>The number types are <code>int</code> (64 bits with a sign), <code>i8</code> <code>i16</code> <code>i32</code>, <code>u8</code> <code>u16</code> <code>u32</code> <code>u64</code>, <code>f32</code> and <code>f64</code>. A smaller type widens by itself when nothing can be lost. Anything else is written with <code>as</code>, as in <code>x as f64</code>.</p>
+<p>Inside text, braces insert a value. After a colon come the width and precision: <code>{x:8}</code> is at least 8 wide, <code>{x:&lt;8}</code> is left-aligned, <code>{x:&gt;8}</code> is right-aligned, <code>{x:04}</code> is filled with zeros, and <code>{x:.2}</code> has two decimals. Write <code>\{</code> for a brace.</p>
+<h2 id="functions">Functions</h2>
+<pre class=code><code><i class=k>fn</i> <i class=f>area</i>(width: <i class=t>f64</i>, height: <i class=t>f64</i>) -&gt; <i class=t>f64</i> = width * height
+
+<i class=k>fn</i> <i class=f>describe</i>(count: <i class=t>int</i>, what: <i class=t>str</i> = <i class=s>&quot;item&quot;</i>) -&gt; <i class=t>str</i> {
+    <i class=k>if</i> count == <i class=n>1</i> { <i class=k>return</i> <i class=s>&quot;one </i><i class=h>{</i>what<i class=h>}</i><i class=s>&quot;</i> }
+    <i class=s>&quot;</i><i class=h>{</i>count<i class=h>}</i><i class=s> </i><i class=h>{</i>what<i class=h>}</i><i class=s>s&quot;</i>
+}
+
+<i class=k>fn</i> <i class=f>main</i>() {
+    <i class=f>print</i>(<i class=f>area</i>(<i class=n>2.0</i>, <i class=n>3.0</i>))
+    <i class=f>print</i>(<i class=f>describe</i>(<i class=n>3</i>))
+    <i class=f>print</i>(<i class=f>describe</i>(<i class=n>1</i>, what: <i class=s>&quot;ship&quot;</i>))
+}
+</code></pre>
+<p>A function with one expression uses <code>=</code>. In a block, the last expression is the result.</p>
+<h2 id="lists-maps-and-sets">Lists, maps and sets</h2>
+<pre class=code><code><i class=k>fn</i> <i class=f>main</i>() {
+    <i class=k>var</i> ships = [<i class=s>&quot;Vasa&quot;</i>, <i class=s>&quot;Mary Rose&quot;</i>]
+    ships.<i class=f>push</i>(<i class=s>&quot;Kronan&quot;</i>)
+    <i class=k>for</i> i, ship <i class=k>in</i> ships { <i class=f>print</i>(<i class=s>&quot;</i><i class=h>{</i>i<i class=h>}</i><i class=s>: </i><i class=h>{</i>ship<i class=h>}</i><i class=s>&quot;</i>) }
+
+    <i class=k>var</i> built: <i class=t>Map</i>[<i class=t>str</i>, <i class=t>int</i>] = [:]
+    built[<i class=s>&quot;Vasa&quot;</i>] = <i class=n>1628</i>
+    <i class=f>print</i>(built.<i class=f>get</i>(<i class=s>&quot;Vasa&quot;</i>) ?? <i class=n>0</i>)
+    built[<i class=s>&quot;visits&quot;</i>] += <i class=n>1</i>        <i class=c>// a missing number counts as 0</i>
+
+    <i class=k>var</i> seen = <i class=t>Set</i>[<i class=t>int</i>]()
+    <i class=f>print</i>(seen.<i class=f>add</i>(<i class=n>3</i>))          <i class=c>// true: it was new</i>
+
+    <i class=k>let</i> evens = (<i class=n>0</i>..<i class=n>10</i>).<i class=f>filter</i>(|n| n % <i class=n>2</i> == <i class=n>0</i>)
+    <i class=f>print</i>(evens[<i class=n>1</i>..<i class=n>3</i>])          <i class=c>// a slice: [2, 4]</i>
+}
+</code></pre>
+<p><code>0..10</code> stops before 10, and <code>0..=10</code> includes it. Reading <code>list[i]</code> outside the list stops the program with a message; <code>list.get(i)</code> returns an optional value.</p>
+<h2 id="values-that-may-be-missing">Values that may be missing</h2>
+<p><code>T?</code> holds a value or <code>none</code>.</p>
+<pre class=code><code><i class=k>fn</i> <i class=f>first_long</i>(words: <i class=t>List</i>[<i class=t>str</i>]) -&gt; <i class=t>str</i>? {
+    <i class=k>for</i> w <i class=k>in</i> words { <i class=k>if</i> w.len &gt; <i class=n>4</i> { <i class=k>return</i> .<i class=f>some</i>(w.<i class=f>copy</i>()) } }
+    <i class=k>none</i>
+}
+
+<i class=k>fn</i> <i class=f>main</i>() {
+    <i class=k>let</i> words = [<i class=s>&quot;sea&quot;</i>, <i class=s>&quot;wind&quot;</i>, <i class=s>&quot;harbour&quot;</i>]
+    <i class=k>if</i> <i class=k>let</i> w = <i class=f>first_long</i>(words) { <i class=f>print</i>(w) }
+    <i class=f>print</i>(<i class=f>first_long</i>([]) ?? <i class=s>&quot;nothing&quot;</i>)
+    <i class=k>let</i> w = <i class=f>first_long</i>(words) <i class=k>else</i> { <i class=k>return</i> }
+    <i class=f>print</i>(w.len)
+}
+</code></pre>
+<h2 id="errors">Errors</h2>
+<p><code>T!</code> holds a value or an error. <code>?</code> passes an error on to the caller. An ignored error is a compile error.</p>
+<pre class=code><code><i class=k>import</i> std.fs
+
+<i class=k>fn</i> <i class=f>load_total</i>(path: <i class=t>str</i>) -&gt; <i class=t>int</i>! {
+    <i class=k>var</i> total = <i class=n>0</i>
+    <i class=k>for</i> line <i class=k>in</i> fs.<i class=f>read</i>(path)?.<i class=f>lines</i>() { total += <i class=t>int</i>.<i class=f>parse</i>(line)? }
+    <i class=k>if</i> total &lt; <i class=n>0</i> { <i class=k>fail</i> <i class=s>&quot;the total is negative&quot;</i> }
+    total
+}
+
+<i class=k>fn</i> <i class=f>main</i>() {
+    <i class=k>match</i> <i class=f>load_total</i>(<i class=s>&quot;numbers.txt&quot;</i>) {
+        .<i class=f>ok</i>(n) =&gt; <i class=f>print</i>(<i class=s>&quot;total </i><i class=h>{</i>n<i class=h>}</i><i class=s>&quot;</i>)
+        .<i class=f>err</i>(e) =&gt; <i class=f>print</i>(<i class=s>&quot;could not add: </i><i class=h>{</i>e<i class=h>}</i><i class=s>&quot;</i>)
+    }
+}
+</code></pre>
+<p><code>main</code> may itself return <code>()!</code>. Then an error ends the program with exit code 1. <code>value!</code> unwraps and stops the program on failure; keep it for cases that cannot happen.</p>
+<h2 id="structs-enums-and-methods">Structs, enums and methods</h2>
+<pre class=code><code><i class=k>struct</i> <i class=t>Point</i> {
+    x: <i class=t>f64</i>
+    y: <i class=t>f64</i> = <i class=n>0.0</i>
+}
+<i class=k>impl</i> <i class=t>Point</i> {
+    <i class=k>fn</i> <i class=f>add</i>(<i class=k>self</i>, other: <i class=t>Point</i>) -&gt; <i class=t>Point</i> = <i class=t>Point</i>(<i class=k>self</i>.x + other.x, <i class=k>self</i>.y + other.y)
+    <i class=k>fn</i> <i class=f>move_by</i>(<i class=k>mut</i> <i class=k>self</i>, dx: <i class=t>f64</i>) { <i class=k>self</i>.x += dx }
+}
+
+<i class=k>enum</i> <i class=t>Event</i> {
+    <i class=f>key</i>(code: <i class=t>int</i>)
+    <i class=f>click</i>(at: <i class=t>Point</i>)
+    quit
+}
+<i class=k>fn</i> <i class=f>name</i>(e: <i class=t>Event</i>) -&gt; <i class=t>str</i> {
+    <i class=k>match</i> e {
+        .<i class=f>key</i>(<i class=n>13</i>) =&gt; <i class=s>&quot;enter&quot;</i>
+        .<i class=f>key</i>(code) =&gt; <i class=s>&quot;key </i><i class=h>{</i>code<i class=h>}</i><i class=s>&quot;</i>
+        .<i class=f>click</i>(p) =&gt; <i class=s>&quot;click at </i><i class=h>{</i>p.x<i class=h>}</i><i class=s>&quot;</i>
+        .quit =&gt; <i class=s>&quot;quit&quot;</i>
+    }
+}
+
+<i class=k>fn</i> <i class=f>main</i>() {
+    <i class=k>var</i> p = <i class=t>Point</i>(<i class=n>1.0</i>) + <i class=t>Point</i>(x: <i class=n>2.0</i>, y: <i class=n>5.0</i>)
+    p.<i class=f>move_by</i>(<i class=n>1.0</i>)
+    <i class=f>print</i>(p)
+    <i class=f>print</i>(<i class=f>name</i>(<i class=t>Event</i>.<i class=f>click</i>(p)))
+}
+</code></pre>
+<p>Printing, <code>==</code> and <code>.copy()</code> work for every type without writing anything. Operators call methods: <code>+</code> calls <code>add</code>, and <code>-</code>, <code>*</code>, <code>/</code>, <code>%</code> call <code>sub</code>, <code>mul</code>, <code>div</code>, <code>rem</code>. Comparison with <code>&lt;</code> needs a method <code>less</code>.</p>
+<h2 id="who-owns-what">Who owns what</h2>
+<p>A value has one owner. Passing it to a function lends it. Read <a href="memory.html">Memory</a> for the whole story; this is most of it:</p>
+<div class=scroll><table><thead><tr><th>You write</th><th>It means</th></tr></thead><tbody><tr><td><code>fn f(x: T)</code></td><td>read only, the caller keeps it</td></tr><tr><td><code>fn f(mut x: T)</code></td><td>may change it; the call is <code>f(mut value)</code></td></tr><tr><td><code>fn f(own x: T)</code></td><td>takes it; the caller can no longer use it</td></tr><tr><td><code>-&gt; view T</code></td><td>returns a part of an argument without copying</td></tr><tr><td><code>x.copy()</code></td><td>makes an independent copy</td></tr></tbody></table></div>
+<h2 id="tests">Tests</h2>
+<pre class=code><code><i class=k>fn</i> <i class=f>double</i>(n: <i class=t>int</i>) -&gt; <i class=t>int</i> = n * <i class=n>2</i>
+
+<i class=k>test</i> <i class=s>&quot;double&quot;</i> {
+    <i class=k>assert</i> <i class=f>double</i>(<i class=n>4</i>) == <i class=n>8</i>
+}
+</code></pre>
+<p><code>vant test</code> runs every test of the project, and <code>vant test name</code> runs those whose names contain the word. When an <code>assert</code> with a comparison fails, it shows both sides.</p>
+<h2 id="files-and-packages">Files and packages</h2>
+<p>A project has a <code>vant.toml</code> and its code in <code>src</code>. <code>src/geo/shapes.vant</code> is the module <code>geo.shapes</code>:</p>
+<pre class=code><code>import geo.shapes
+import geo.shapes { Circle }
+</code></pre>
+<p>Names marked <code>private</code> stay inside their file. Add a package from a folder or from Git with <code>vant add name --path ../name</code> or <code>vant add name --git https://...</code>. The exact Git version is kept in <code>vant.lock</code>.</p>
+<h2 id="finding-problems">Finding problems</h2>
+<ul><li><code>vant check</code> reports errors without building, in a few milliseconds</li><li><code>vant fix</code> applies the fixes the compiler is sure about</li><li><code>vant profile</code> shows where time goes</li><li><code>vant memory</code> counts allocations</li><li><code>vant inspect</code> lists the largest functions in the program</li><li><code>vant explain E0304</code> explains an error code</li></ul>
+</main></div><footer>
+<p>Vant is free and open source under the MIT licence. This site was written by a Vant program, and the flags, the code colours and the playground run as WebAssembly made by the Vant compiler (59 KB). About 200 lines of JavaScript connect them to the browser.</p>
+<p>Vant is not related to the Vue component library of the same name.</p>
+<nav aria-label="Footer"><a href="guide.html">Guide</a><a href="library.html">Library</a><a href="limitations.html">Limitations</a><a href="https://github.com/lenzebest-max/vant">Source</a></nav>
+</footer>
+</body>
+</html>

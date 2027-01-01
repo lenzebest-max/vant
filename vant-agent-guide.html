@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent guide - Vant</title>
+<meta name="description" content="Vant documentation: Agent guide">
+<meta property="og:title" content="Agent guide - Vant">
+<meta property="og:description" content="Vant documentation: Agent guide">
+<meta name="theme-color" content="#dfe9ee">
+<link rel="icon" href="icon.svg">
+<link rel="preload" href="familjen-grotesk.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+<a class="logo" href="index.html" aria-label="Vant home"><svg class="" viewBox="0 0 60 40" aria-hidden="true"><polygon points="0 0 60 0 60 40 0 40" fill="rgb(255 255 255)"/><polygon points="0 0 8 0 60 34.7 60 40 52 40 0 5.3" fill="rgb(226 24 54)"/><polygon points="60 0 52 0 0 34.7 0 40 8 40 60 5.3" fill="rgb(226 24 54)"/></svg><svg class="" viewBox="0 0 60 40" aria-hidden="true"><polygon points="0 0 30 0 30 40 0 40" fill="rgb(255 255 255)"/><polygon points="30 0 60 0 45 20 60 40 30 40" fill="rgb(0 71 187)"/></svg><svg class="" viewBox="0 0 60 40" aria-hidden="true"><polygon points="0 0 60 0 60 40 0 40" fill="rgb(255 255 255)"/><polygon points="0 0 15 0 15 10 0 10" fill="rgb(0 71 187)"/><polygon points="30 0 45 0 45 10 30 10" fill="rgb(0 71 187)"/><polygon points="15 10 30 10 30 20 15 20" fill="rgb(0 71 187)"/><polygon points="45 10 60 10 60 20 45 20" fill="rgb(0 71 187)"/><polygon points="0 20 15 20 15 30 0 30" fill="rgb(0 71 187)"/><polygon points="30 20 45 20 45 30 30 30" fill="rgb(0 71 187)"/><polygon points="15 30 30 30 30 40 15 40" fill="rgb(0 71 187)"/><polygon points="45 30 60 30 60 40 45 40" fill="rgb(0 71 187)"/></svg><svg class="" viewBox="0 0 60 40" aria-hidden="true"><polygon points="0 0 20 0 20 40 0 40" fill="rgb(226 24 54)"/><polygon points="20 0 40 0 40 40 20 40" fill="rgb(255 255 255)"/><polygon points="40 0 60 0 60 40 40 40" fill="rgb(0 71 187)"/></svg><span>Vant</span></a>
+<nav aria-label="Main"><a href="index.html#language">Language</a><a href="index.html#playground">Playground</a><a href="index.html#speed">Speed</a><a href="guide.html">Docs</a><a href="https://github.com/lenzebest-max/vant">GitHub</a></nav>
+</header>
+<div class=docs><nav class=side aria-label=Documentation><ul><li><a href="guide.html">Guide</a></li><li><a href="library.html">Library</a></li><li><a href="spec.html">Language reference</a></li><li><a href="memory.html">Memory</a></li><li><a href="vant-agent-guide.html" aria-current=page>Agent guide</a><ul><li><a href="#work-loop">Work loop</a></li><li><a href="#the-language-on-one-page">The language on one page</a></li><li><a href="#rules-that-differ-from-other-languages">Rules that differ from other languages</a></li><li><a href="#common-errors">Common errors</a></li></ul></li><li><a href="benchmarks.html">Benchmarks</a></li><li><a href="limitations.html">Limitations</a></li><li><a href="architecture.html">Inside the compiler</a></li><li><a href="decisions.html">Decisions</a></li><li><a href="roadmap.html">Roadmap</a></li></ul></nav><main id=main class=text><h1 id="agent-guide">Agent guide</h1>
+<p>For AI agents that write Vant. Read this once; it covers the whole language. Vant is not Rust, Go or Python, so check the differences below before you rely on habits from them.</p>
+<h2 id="work-loop">Work loop</h2>
+<ol><li><code>vant ai outline</code> shows all types and signatures of the project. Read single definitions with <code>vant ai context NAME</code>, which includes the signatures of what they use.</li><li>Before you use a library function, look at its signature: <code>vant ai std</code> lists modules, <code>vant ai std std.fs</code> prints one, and <code>vant ai std core</code> prints the built-in names.</li><li>After each edit, run <code>vant check --json</code>. Every diagnostic has a code, a position and often a <code>fix</code> with exact edits. <code>vant fix</code> applies them all.</li><li><code>vant test --json</code> runs tests. <code>vant ai impact NAME</code> lists the tests that reach a changed function.</li><li><code>vant fmt</code> at the end.</li></ol>
+<p><code>vant mcp</code> offers the same over the Model Context Protocol, with the tools <code>check</code>, <code>fix</code>, <code>outline</code>, <code>symbol</code>, <code>context</code>, <code>impact</code>, <code>type_at</code>, <code>test</code>, <code>std</code> and <code>explain</code>.</p>
+<h2 id="the-language-on-one-page">The language on one page</h2>
+<pre class=code><code><i class=k>import</i> std.fs
+<i class=k>import</i> std.json { <i class=t>Json</i> }
+<i class=k>import</i> std.json
+
+<i class=k>const</i> <i class=t>LIMIT</i>: <i class=t>int</i> = <i class=n>100</i>
+
+<i class=k>struct</i> <i class=t>Item</i> {
+    name: <i class=t>str</i>
+    price: <i class=t>f64</i>
+    count: <i class=t>int</i> = <i class=n>1</i>
+}
+<i class=k>enum</i> <i class=t>Command</i> {
+    <i class=f>add</i>(item: <i class=t>Item</i>)
+    <i class=f>remove</i>(name: <i class=t>str</i>)
+    list
+}
+<i class=k>trait</i> <i class=t>Priced</i> {
+    <i class=k>fn</i> <i class=f>total</i>(<i class=k>self</i>) -&gt; <i class=t>f64</i>
+    <i class=k>fn</i> <i class=f>label</i>(<i class=k>self</i>) -&gt; <i class=t>str</i> = <i class=s>&quot;</i><i class=h>{</i><i class=k>self</i>.<i class=f>total</i>():.<i class=n>2</i><i class=h>}</i><i class=s>&quot;</i>
+}
+<i class=k>impl</i> <i class=t>Priced</i> <i class=k>for</i> <i class=t>Item</i> {
+    <i class=k>fn</i> <i class=f>total</i>(<i class=k>self</i>) -&gt; <i class=t>f64</i> = <i class=k>self</i>.price * <i class=k>self</i>.count <i class=k>as</i> <i class=t>f64</i>
+}
+
+<i class=k>struct</i> <i class=t>Cart</i> { items: <i class=t>List</i>[<i class=t>Item</i>] }
+<i class=k>impl</i> <i class=t>Cart</i> {
+    <i class=k>fn</i> <i class=f>new</i>() -&gt; <i class=t>Cart</i> = <i class=t>Cart</i>(items: [])
+    <i class=k>fn</i> <i class=f>apply</i>(<i class=k>mut</i> <i class=k>self</i>, <i class=k>own</i> c: <i class=t>Command</i>) -&gt; ()! {
+        <i class=k>match</i> <i class=k>move</i> c {
+            .<i class=f>add</i>(item) =&gt; {
+                <i class=k>if</i> <i class=k>self</i>.items.len &gt;= <i class=t>LIMIT</i> { <i class=k>fail</i> <i class=s>&quot;the cart is full&quot;</i> }
+                <i class=k>self</i>.items.<i class=f>push</i>(item)
+            }
+            .<i class=f>remove</i>(name) =&gt; {
+                <i class=k>let</i> i = <i class=k>self</i>.items.<i class=f>find</i>(|x| x.name == name) <i class=k>else</i> { <i class=k>fail</i> <i class=s>&quot;no item `</i><i class=h>{</i>name<i class=h>}</i><i class=s>`&quot;</i> }
+                <i class=k>let</i> _ = <i class=k>self</i>.items.<i class=f>remove</i>(i)
+            }
+            .list =&gt; { <i class=k>for</i> i, x <i class=k>in</i> <i class=k>self</i>.items { <i class=f>print</i>(<i class=s>&quot;</i><i class=h>{</i>i<i class=h>}</i><i class=s>: </i><i class=h>{</i>x.name<i class=h>}</i><i class=s> </i><i class=h>{</i>x.<i class=f>label</i>()<i class=h>}</i><i class=s>&quot;</i>) } }
+        }
+    }
+}
+<i class=k>fn</i> largest[<i class=t>T</i>: <i class=t>Ord</i>](xs: <i class=t>List</i>[<i class=t>T</i>]) -&gt; <i class=k>view</i> <i class=t>T</i> {
+    <i class=k>var</i> best = <i class=n>0</i>
+    <i class=k>for</i> i, x <i class=k>in</i> xs { <i class=k>if</i> x &gt; xs[best] { best = i } }
+    xs[best]
+}
+<i class=k>fn</i> <i class=f>load</i>(path: <i class=t>str</i>) -&gt; <i class=t>Json</i>! = json.<i class=f>parse</i>(fs.<i class=f>read</i>(path)?)
+
+<i class=k>fn</i> <i class=f>main</i>() -&gt; ()! {
+    <i class=k>var</i> cart = <i class=t>Cart</i>.<i class=f>new</i>()
+    cart.<i class=f>apply</i>(.<i class=f>add</i>(<i class=t>Item</i>(<i class=s>&quot;rope&quot;</i>, <i class=n>2.5</i>, count: <i class=n>4</i>)))?
+    cart.<i class=f>apply</i>(.list)?
+    <i class=f>print</i>(<i class=f>largest</i>([<i class=n>3</i>, <i class=n>9</i>, <i class=n>4</i>]))
+    <i class=k>let</i> config = <i class=f>load</i>(<i class=s>&quot;config.json&quot;</i>) ?? <i class=t>Json</i>.null
+    <i class=f>print</i>(config.<i class=f>get</i>(<i class=s>&quot;name&quot;</i>).<i class=f>as_text</i>() ?? <i class=s>&quot;no name&quot;</i>)
+}
+
+<i class=k>test</i> <i class=s>&quot;total&quot;</i> { <i class=k>assert</i> <i class=t>Item</i>(<i class=s>&quot;a&quot;</i>, <i class=n>2.0</i>, count: <i class=n>3</i>).<i class=f>total</i>() == <i class=n>6.0</i> }
+</code></pre>
+<h2 id="rules-that-differ-from-other-languages">Rules that differ from other languages</h2>
+<ul><li>No semicolons. No parentheses around conditions. Braces are required.</li><li>Type arguments use square brackets: <code>List[int]</code>, <code>Map[str, int]</code>, <code>fn f[T: Ord](x: T)</code>.</li><li>Logic is <code>and</code>, <code>or</code>, <code>not</code>. <code>!</code> after a value unwraps it.</li><li>Create structs by calling them: <code>Item(&quot;rope&quot;, 2.5)</code> or <code>Item(name: &quot;rope&quot;, price: 2.5)</code>. Enum variants are lower case: <code>Command.list</code>, or <code>.list</code> where the type is known.</li><li>Parameters are borrowed. There is no <code>&amp;</code>. Say <code>mut</code> in the signature <strong>and</strong> at the call: <code>fill(mut list)</code>. Methods need no <code>mut</code> at the call.</li><li>To keep a borrowed value, write <code>.copy()</code>. To take it over, declare the parameter <code>own</code>.</li><li><code>let</code> cannot change; use <code>var</code>.</li><li>Optional values are <code>T?</code>, with <code>.some(x)</code> and <code>none</code>. Errors are <code>T!</code>, created with <code>fail &quot;message&quot;</code>, passed on with <code>?</code>. <code>??</code> gives a fallback for both.</li><li>Return an optional with <code>.some(x)</code>, or plain <code>x</code> when the type is known.</li><li>Text is indexed by byte: <code>s[i]</code> is a <code>u8</code>, <code>s[a..b]</code> is a slice. Loop over characters with <code>for c in s</code>, and <code>for i, c in s</code> gives byte positions.</li><li>Braces in text insert values. Write <code>\{</code> and <code>\}</code> for real braces, or use <code>r&quot;...&quot;</code>.</li><li><code>.len</code> is a field of lists, maps and text, not a method.</li><li>Maps: <code>m[key] = v</code>, <code>m.get(key)</code> returns an optional, <code>m[key] += 1</code> starts at 0, <code>for k, v in m</code>.</li><li>Every whole number is <code>int</code> unless you need something else. Convert with <code>as</code>.</li><li>Closures: <code>|x| x + 1</code>. Keep one with <code>let f = |x: int| x + 1</code>; it may read but not change its surroundings. Closures cannot be returned or stored in structs.</li><li>Views and slices cannot be stored in structs or lists. Store copies or indices.</li><li>There is no <code>null</code>, no exceptions, no inheritance, no async, no macros and no trait objects. Use an enum where you would use a trait object.</li></ul>
+<h2 id="common-errors">Common errors</h2>
+<div class=scroll><table><thead><tr><th>Code</th><th>What to do</th></tr></thead><tbody><tr><td>E0301 value used after it was moved</td><td>use <code>.copy()</code> where it was given away, or reorder</td></tr><tr><td>E0302 borrowed, but must be owned</td><td>add <code>.copy()</code> or make the parameter <code>own</code></td></tr><tr><td>E0303 cannot be changed</td><td>declare <code>var</code>, or <code>mut</code> for a parameter; add <code>mut</code> at the call</td></tr><tr><td>E0304 changed while a view is in use</td><td>finish with the view first, or copy it</td></tr><tr><td>E0206 match does not cover every case</td><td>add the listed cases or <code>_ =&gt;</code></td></tr><tr><td>E0207 ignored error</td><td><code>?</code>, <code>??</code>, <code>match</code>, or <code>let _ =</code></td></tr></tbody></table></div>
+<p><code>vant explain CODE</code> prints the full text.</p>
+</main></div><footer>
+<p>Vant is free and open source under the MIT licence. This site was written by a Vant program, and the flags, the code colours and the playground run as WebAssembly made by the Vant compiler (59 KB). About 200 lines of JavaScript connect them to the browser.</p>
+<p>Vant is not related to the Vue component library of the same name.</p>
+<nav aria-label="Footer"><a href="guide.html">Guide</a><a href="library.html">Library</a><a href="limitations.html">Limitations</a><a href="https://github.com/lenzebest-max/vant">Source</a></nav>
+</footer>
+</body>
+</html>

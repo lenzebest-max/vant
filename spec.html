@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Language reference - Vant</title>
+<meta name="description" content="Vant documentation: Language reference">
+<meta property="og:title" content="Language reference - Vant">
+<meta property="og:description" content="Vant documentation: Language reference">
+<meta name="theme-color" content="#dfe9ee">
+<link rel="icon" href="icon.svg">
+<link rel="preload" href="familjen-grotesk.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+<a class="logo" href="index.html" aria-label="Vant home"><svg class="" viewBox="0 0 60 40" aria-hidden="true"><polygon points="0 0 60 0 60 40 0 40" fill="rgb(255 255 255)"/><polygon points="0 0 8 0 60 34.7 60 40 52 40 0 5.3" fill="rgb(226 24 54)"/><polygon points="60 0 52 0 0 34.7 0 40 8 40 60 5.3" fill="rgb(226 24 54)"/></svg><svg class="" viewBox="0 0 60 40" aria-hidden="true"><polygon points="0 0 30 0 30 40 0 40" fill="rgb(255 255 255)"/><polygon points="30 0 60 0 45 20 60 40 30 40" fill="rgb(0 71 187)"/></svg><svg class="" viewBox="0 0 60 40" aria-hidden="true"><polygon points="0 0 60 0 60 40 0 40" fill="rgb(255 255 255)"/><polygon points="0 0 15 0 15 10 0 10" fill="rgb(0 71 187)"/><polygon points="30 0 45 0 45 10 30 10" fill="rgb(0 71 187)"/><polygon points="15 10 30 10 30 20 15 20" fill="rgb(0 71 187)"/><polygon points="45 10 60 10 60 20 45 20" fill="rgb(0 71 187)"/><polygon points="0 20 15 20 15 30 0 30" fill="rgb(0 71 187)"/><polygon points="30 20 45 20 45 30 30 30" fill="rgb(0 71 187)"/><polygon points="15 30 30 30 30 40 15 40" fill="rgb(0 71 187)"/><polygon points="45 30 60 30 60 40 45 40" fill="rgb(0 71 187)"/></svg><svg class="" viewBox="0 0 60 40" aria-hidden="true"><polygon points="0 0 20 0 20 40 0 40" fill="rgb(226 24 54)"/><polygon points="20 0 40 0 40 40 20 40" fill="rgb(255 255 255)"/><polygon points="40 0 60 0 60 40 40 40" fill="rgb(0 71 187)"/></svg><span>Vant</span></a>
+<nav aria-label="Main"><a href="index.html#language">Language</a><a href="index.html#playground">Playground</a><a href="index.html#speed">Speed</a><a href="guide.html">Docs</a><a href="https://github.com/lenzebest-max/vant">GitHub</a></nav>
+</header>
+<div class=docs><nav class=side aria-label=Documentation><ul><li><a href="guide.html">Guide</a></li><li><a href="library.html">Library</a></li><li><a href="spec.html" aria-current=page>Language reference</a><ul><li><a href="#source-text">Source text</a></li><li><a href="#keywords">Keywords</a></li><li><a href="#literals">Literals</a></li><li><a href="#types">Types</a></li><li><a href="#grammar">Grammar</a></li><li><a href="#operators">Operators</a></li><li><a href="#arithmetic">Arithmetic</a></li><li><a href="#functions-and-generics">Functions and generics</a></li><li><a href="#contracts">Contracts</a></li><li><a href="#modules">Modules</a></li><li><a href="#programs-for-the-web">Programs for the web</a></li></ul></li><li><a href="memory.html">Memory</a></li><li><a href="vant-agent-guide.html">Agent guide</a></li><li><a href="benchmarks.html">Benchmarks</a></li><li><a href="limitations.html">Limitations</a></li><li><a href="architecture.html">Inside the compiler</a></li><li><a href="decisions.html">Decisions</a></li><li><a href="roadmap.html">Roadmap</a></li></ul></nav><main id=main class=text><h1 id="language-reference">Language reference</h1>
+<p>This describes Vant 0.1 as the compiler implements it. The <a href="guide.html">guide</a> is easier to start with.</p>
+<h2 id="source-text">Source text</h2>
+<p>Files are UTF-8 and end in <code>.vant</code>. Comments start with <code>//</code>, and documentation comments with <code>///</code>. A statement ends at the end of its line. It continues on the next line when:</p>
+<ul><li>a bracket is still open, or the line ends with an operator or a comma</li><li>the next line starts with <code>??</code>, or with <code>.name</code> and is indented deeper than the start of the statement</li></ul>
+<p>Names have one fixed form. Types are <code>UpperCamel</code> with at least two characters, a single capital letter is a type parameter, constants may be <code>UPPER_CASE</code>, and everything else is <code>lower_case</code>.</p>
+<h2 id="keywords">Keywords</h2>
+<p><code>and as assert break const continue else ensures enum export extern fail false fn for if impl import in let match move mut none not or own private requires return self static struct sync test trait true unsafe var view while</code></p>
+<h2 id="literals">Literals</h2>
+<div class=scroll><table><thead><tr><th>Form</th><th>Examples</th></tr></thead><tbody><tr><td>whole numbers</td><td><code>42</code>, <code>1_000_000</code>, <code>0xFF</code>, <code>0b1010</code></td></tr><tr><td>numbers with a fraction</td><td><code>1.5</code>, <code>2.5e-3</code></td></tr><tr><td>characters</td><td><code>'a'</code>, <code>'\n'</code>, <code>'\u{1F6A2}'</code></td></tr><tr><td>text</td><td><code>&quot;Hi {name}&quot;</code>, escapes <code>\n \t \r \0 \e \&quot; \\ \{ \} \x41 \u{E9}</code></td></tr><tr><td>raw text</td><td><code>r&quot;C:\temp&quot;</code>, <code>r#&quot;with &quot;quotes&quot;&quot;#</code></td></tr><tr><td>text blocks</td><td><code>&quot;&quot;&quot;</code> on its own lines; the indentation of the closing quotes is removed</td></tr><tr><td>lists</td><td><code>[1, 2, 3]</code>, <code>[0 repeat 100]</code>, <code>(0..5)</code></td></tr><tr><td>maps</td><td><code>[&quot;a&quot;: 1]</code>, empty <code>[:]</code></td></tr><tr><td>tuples</td><td><code>(1, &quot;a&quot;)</code>, accessed as <code>pair.0</code></td></tr></tbody></table></div>
+<h2 id="types">Types</h2>
+<div class=scroll><table><thead><tr><th>Type</th><th>Meaning</th></tr></thead><tbody><tr><td><code>int</code>, <code>i8</code> to <code>i32</code>, <code>u8</code> to <code>u64</code></td><td>whole numbers; <code>int</code> has 64 bits</td></tr><tr><td><code>f32</code>, <code>f64</code></td><td>floating point</td></tr><tr><td><code>bool</code>, <code>char</code>, <code>str</code></td><td>truth value, Unicode character, UTF-8 text</td></tr><tr><td><code>List[T]</code>, <code>Map[K, V]</code>, <code>Set[T]</code></td><td>growing collections; a map keeps its insertion order</td></tr><tr><td><code>Array[T, N]</code></td><td>exactly N values, stored in place</td></tr><tr><td><code>T?</code>, <code>T!</code></td><td>optional value, value or <code>Error</code></td></tr><tr><td><code>(A, B)</code>, <code>()</code></td><td>tuple, nothing</td></tr><tr><td><code>fn(A, mut B) -&gt; C</code>, <code>sync fn(A)</code></td><td>functions; only as parameter types</td></tr><tr><td><code>Shared[T]</code>, <code>Ptr[T]</code></td><td>counted owner, raw pointer</td></tr></tbody></table></div>
+<h2 id="grammar">Grammar</h2>
+<pre class=code><code>file      = { import | item }
+import    = &quot;import&quot; name { &quot;.&quot; name } [ &quot;{&quot; name { &quot;,&quot; name } &quot;}&quot; ]
+item      = [ &quot;private&quot; ] ( function | struct | enum | trait | impl | constant | test | extern )
+function  = [ &quot;export&quot; ] &quot;fn&quot; name [ &quot;[&quot; T [ &quot;:&quot; trait ] { &quot;,&quot; ... } &quot;]&quot; ] &quot;(&quot; params &quot;)&quot; [ &quot;-&gt;&quot; [ &quot;view&quot; ] type ]
+            { ( &quot;requires&quot; | &quot;ensures&quot; ) expr } ( &quot;=&quot; expr | block )
+param     = [ &quot;mut&quot; | &quot;own&quot; ] name [ &quot;:&quot; type [ &quot;=&quot; expr ] ]
+struct    = &quot;struct&quot; Name [ &quot;[&quot; T { &quot;,&quot; T } &quot;]&quot; ] &quot;{&quot; { name &quot;:&quot; type [ &quot;=&quot; expr ] } &quot;}&quot;
+enum      = &quot;enum&quot; Name [ ... ] &quot;{&quot; { name [ &quot;(&quot; fields &quot;)&quot; ] } &quot;}&quot;
+trait     = &quot;trait&quot; Name &quot;{&quot; { function } &quot;}&quot;
+impl      = &quot;impl&quot; [ trait &quot;for&quot; ] type &quot;{&quot; { function } &quot;}&quot;
+constant  = ( &quot;const&quot; | &quot;static&quot; ) name &quot;:&quot; type &quot;=&quot; expr
+test      = &quot;test&quot; text block
+extern    = &quot;extern&quot; text &quot;{&quot; { &quot;fn&quot; name &quot;(&quot; params &quot;)&quot; [ &quot;-&gt;&quot; type ] } &quot;}&quot;
+
+statement = ( &quot;let&quot; | &quot;var&quot; ) pattern [ &quot;:&quot; type ] &quot;=&quot; expr [ &quot;else&quot; block ]
+          | place ( &quot;=&quot; | &quot;+=&quot; | &quot;-=&quot; | ... ) expr
+          | &quot;while&quot; condition block | &quot;for&quot; [ name &quot;,&quot; ] [ &quot;mut&quot; | &quot;own&quot; ] pattern &quot;in&quot; ( expr | range ) block
+          | &quot;return&quot; [ expr ] | &quot;break&quot; | &quot;continue&quot; | &quot;fail&quot; expr | &quot;assert&quot; expr | expr
+condition = expr | &quot;let&quot; pattern &quot;=&quot; expr
+expr      = &quot;if&quot; condition block [ &quot;else&quot; ( block | if ) ] | &quot;match&quot; [ &quot;mut&quot; | &quot;move&quot; ] expr &quot;{&quot; { arm } &quot;}&quot;
+          | &quot;unsafe&quot; block | closure | operators
+arm       = pattern [ &quot;if&quot; expr ] &quot;=&gt;&quot; ( expr | block )
+pattern   = &quot;_&quot; | name | literal | literal &quot;..&quot; literal | &quot;.&quot; variant [ &quot;(&quot; patterns &quot;)&quot; ] | &quot;(&quot; patterns &quot;)&quot; | pattern &quot;|&quot; pattern
+closure   = &quot;|&quot; [ name [ &quot;:&quot; type ] { &quot;,&quot; ... } ] &quot;|&quot; ( expr | block )
+</code></pre>
+<h2 id="operators">Operators</h2>
+<p>From loosest to tightest:</p>
+<div class=scroll><table><thead><tr><th>Operators</th><th>Meaning</th></tr></thead><tbody><tr><td><code>??</code></td><td>value or fallback</td></tr><tr><td><code>or</code></td><td>the right side runs only when needed</td></tr><tr><td><code>and</code></td><td></td></tr><tr><td><code>not</code></td><td></td></tr><tr><td><code>== != &lt; &lt;= &gt; &gt;=</code></td><td>cannot be chained</td></tr><tr><td><code>|</code>, <code>^</code>, <code>&amp;</code></td><td>bits</td></tr><tr><td><code>&lt;&lt; &gt;&gt;</code></td><td>shifts; the count wraps at the width</td></tr><tr><td><code>+ - +% -%</code></td><td><code>%</code> forms wrap around</td></tr><tr><td><code>* / % *%</code></td><td>whole division rounds toward zero; use <code>.modulo</code> for a result that is never negative</td></tr><tr><td><code>as</code></td><td>conversion</td></tr><tr><td><code>- ~</code></td><td>negation, bit inversion</td></tr><tr><td><code>? ! . () []</code></td><td>pass on, unwrap, member, call, index</td></tr></tbody></table></div>
+<h2 id="arithmetic">Arithmetic</h2>
+<p>Overflow stops the program in the dev profile and wraps in release profiles. Division by zero, an index out of range and a failed contract always stop the program, with exit code 101 and a message that names the line. Conversions from a fraction to a whole number cut off the fraction and stay within the limits of the target type.</p>
+<h2 id="functions-and-generics">Functions and generics</h2>
+<p>Parameters are borrowed by default; see <a href="memory.html">Memory</a>. Arguments can be named. Parameters with defaults can be left out. Type parameters are inferred at each call, and every combination of types is compiled separately. A bound such as <code>[T: Ord]</code> names a trait. Built-in bounds are <code>Ord</code>, <code>Num</code>, <code>Copy</code>, <code>Show</code>, <code>Eq</code> and <code>Hash</code>.</p>
+<p>Methods with special meaning:</p>
+<div class=scroll><table><thead><tr><th>Method</th><th>Used by</th></tr></thead><tbody><tr><td><code>add sub mul div rem</code></td><td><code>+ - * / %</code></td></tr><tr><td><code>less</code>, <code>equals</code></td><td><code>&lt; &lt;= &gt; &gt;=</code>, <code>== !=</code></td></tr><tr><td><code>show</code> or <code>show_into</code></td><td><code>print</code> and text</td></tr><tr><td><code>next(mut self) -&gt; T?</code></td><td><code>for</code></td></tr><tr><td><code>drop(mut self)</code></td><td>the end of a value</td></tr><tr><td><code>copy(self)</code></td><td><code>.copy()</code></td></tr></tbody></table></div>
+<h2 id="contracts">Contracts</h2>
+<p><code>requires</code> is checked when a function starts and <code>ensures</code> before it returns, where <code>result</code> is the returned value. Both are active in every profile.</p>
+<h2 id="modules">Modules</h2>
+<p>A file is a module, named after its path below <code>src</code>. All names are public unless marked <code>private</code>. <code>import a.b</code> makes <code>b</code> available as a prefix, and <code>import a.b { Name }</code> imports single names. Names in <code>core</code> need no import.</p>
+<h2 id="programs-for-the-web">Programs for the web</h2>
+<p><code>vant build file.vant --target wasm</code> writes a WebAssembly module. <code>export fn</code> makes a function callable from the page. The module imports <code>env_write</code>, <code>env_now</code>, <code>env_wall</code> and <code>env_exit</code>, and math functions when they are used. <code>site/web/page.js</code> in the repository is a working example.</p>
+</main></div><footer>
+<p>Vant is free and open source under the MIT licence. This site was written by a Vant program, and the flags, the code colours and the playground run as WebAssembly made by the Vant compiler (59 KB). About 200 lines of JavaScript connect them to the browser.</p>
+<p>Vant is not related to the Vue component library of the same name.</p>
+<nav aria-label="Footer"><a href="guide.html">Guide</a><a href="library.html">Library</a><a href="limitations.html">Limitations</a><a href="https://github.com/lenzebest-max/vant">Source</a></nav>
+</footer>
+</body>
+</html>

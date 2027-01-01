@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Benchmarks - Vant</title>
+<meta name="description" content="Vant documentation: Benchmarks">
+<meta property="og:title" content="Benchmarks - Vant">
+<meta property="og:description" content="Vant documentation: Benchmarks">
+<meta name="theme-color" content="#dfe9ee">
+<link rel="icon" href="icon.svg">
+<link rel="preload" href="familjen-grotesk.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+<a class="logo" href="index.html" aria-label="Vant home"><svg class="" viewBox="0 0 60 40" aria-hidden="true"><polygon points="0 0 60 0 60 40 0 40" fill="rgb(255 255 255)"/><polygon points="0 0 8 0 60 34.7 60 40 52 40 0 5.3" fill="rgb(226 24 54)"/><polygon points="60 0 52 0 0 34.7 0 40 8 40 60 5.3" fill="rgb(226 24 54)"/></svg><svg class="" viewBox="0 0 60 40" aria-hidden="true"><polygon points="0 0 30 0 30 40 0 40" fill="rgb(255 255 255)"/><polygon points="30 0 60 0 45 20 60 40 30 40" fill="rgb(0 71 187)"/></svg><svg class="" viewBox="0 0 60 40" aria-hidden="true"><polygon points="0 0 60 0 60 40 0 40" fill="rgb(255 255 255)"/><polygon points="0 0 15 0 15 10 0 10" fill="rgb(0 71 187)"/><polygon points="30 0 45 0 45 10 30 10" fill="rgb(0 71 187)"/><polygon points="15 10 30 10 30 20 15 20" fill="rgb(0 71 187)"/><polygon points="45 10 60 10 60 20 45 20" fill="rgb(0 71 187)"/><polygon points="0 20 15 20 15 30 0 30" fill="rgb(0 71 187)"/><polygon points="30 20 45 20 45 30 30 30" fill="rgb(0 71 187)"/><polygon points="15 30 30 30 30 40 15 40" fill="rgb(0 71 187)"/><polygon points="45 30 60 30 60 40 45 40" fill="rgb(0 71 187)"/></svg><svg class="" viewBox="0 0 60 40" aria-hidden="true"><polygon points="0 0 20 0 20 40 0 40" fill="rgb(226 24 54)"/><polygon points="20 0 40 0 40 40 20 40" fill="rgb(255 255 255)"/><polygon points="40 0 60 0 60 40 40 40" fill="rgb(0 71 187)"/></svg><span>Vant</span></a>
+<nav aria-label="Main"><a href="index.html#language">Language</a><a href="index.html#playground">Playground</a><a href="index.html#speed">Speed</a><a href="guide.html">Docs</a><a href="https://github.com/lenzebest-max/vant">GitHub</a></nav>
+</header>
+<div class=docs><nav class=side aria-label=Documentation><ul><li><a href="guide.html">Guide</a></li><li><a href="library.html">Library</a></li><li><a href="spec.html">Language reference</a></li><li><a href="memory.html">Memory</a></li><li><a href="vant-agent-guide.html">Agent guide</a></li><li><a href="benchmarks.html" aria-current=page>Benchmarks</a><ul><li><a href="#how-it-is-measured">How it is measured</a></li><li><a href="#where-vant-wins">Where Vant wins</a></li><li><a href="#where-vant-loses">Where Vant loses</a></li><li><a href="#conditions-of-the-published-numbers">Conditions of the published numbers</a></li></ul></li><li><a href="limitations.html">Limitations</a></li><li><a href="architecture.html">Inside the compiler</a></li><li><a href="decisions.html">Decisions</a></li><li><a href="roadmap.html">Roadmap</a></li></ul></nav><main id=main class=text><h1 id="benchmarks">Benchmarks</h1>
+<p>The programs are in <code>bench/</code>, one folder for each language. Each version uses the same algorithm, and all of them must print the same result. <code>bench/results.json</code> has every single measurement.</p>
+<h2 id="how-it-is-measured">How it is measured</h2>
+<ul><li>Time is the whole run of the program, from start to exit, including the start itself (about 12 ms on the test machine, most of it Windows creating the process).</li><li>The languages take turns, so changes in processor speed affect all of them. The reported time is the middle of 11 runs.</li><li>Peak memory is what Windows reports for the process.</li><li>All compilers produce code for the same processor level, x86-64-v2, with their highest usual optimization and link-time optimization. The exact flags are in the results file.</li></ul>
+<h2 id="where-vant-wins">Where Vant wins</h2>
+<ul><li><strong>Binary trees</strong>, by a factor of about four. Vant's allocator handles small blocks without a system call or a lock. Rust and C use the allocator of Windows here. With another allocator, such as mimalloc, both would be much faster. Read this as a result about default allocators, not about compilers.</li><li><strong>Fannkuch and N-body</strong> against C, by a small margin. GCC and LLVM make different choices here; against Rust, which also uses LLVM, the difference is small.</li><li><strong>Program size and build time</strong>, because there is no C runtime and no separate linker.</li></ul>
+<h2 id="where-vant-loses">Where Vant loses</h2>
+<ul><li><strong>Sorting</strong>: Rust's sort is faster. Vant uses a quicksort without unpredictable branches for numbers and a merge sort for everything else. C's <code>qsort</code> is slower than both because it calls a function for each comparison.</li><li><strong>Word count, memory</strong>: <code>text.words()</code> makes a list of all words first, and Rust's version walks through them one at a time. Vant needs about four times as much memory there.</li><li><strong>Spectral norm</strong>: Rust is a few percent faster.</li></ul>
+<p>There is no C version of the word count, because C has no hash map in its library.</p>
+<h2 id="conditions-of-the-published-numbers">Conditions of the published numbers</h2>
+<p>The published run was made while the computer was in use, limited to 4 threads at below-normal priority. All programs ran under the same limits. Run <code>node bench/run.mjs</code> to repeat it on your machine.</p>
+</main></div><footer>
+<p>Vant is free and open source under the MIT licence. This site was written by a Vant program, and the flags, the code colours and the playground run as WebAssembly made by the Vant compiler (59 KB). About 200 lines of JavaScript connect them to the browser.</p>
+<p>Vant is not related to the Vue component library of the same name.</p>
+<nav aria-label="Footer"><a href="guide.html">Guide</a><a href="library.html">Library</a><a href="limitations.html">Limitations</a><a href="https://github.com/lenzebest-max/vant">Source</a></nav>
+</footer>
+</body>
+</html>

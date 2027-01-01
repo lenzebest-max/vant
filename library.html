@@ -1,0 +1,544 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Standard library - Vant</title>
+<meta name="description" content="Vant documentation: Standard library">
+<meta property="og:title" content="Standard library - Vant">
+<meta property="og:description" content="Vant documentation: Standard library">
+<meta name="theme-color" content="#dfe9ee">
+<link rel="icon" href="icon.svg">
+<link rel="preload" href="familjen-grotesk.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+<a class="logo" href="index.html" aria-label="Vant home"><svg class="" viewBox="0 0 60 40" aria-hidden="true"><polygon points="0 0 60 0 60 40 0 40" fill="rgb(255 255 255)"/><polygon points="0 0 8 0 60 34.7 60 40 52 40 0 5.3" fill="rgb(226 24 54)"/><polygon points="60 0 52 0 0 34.7 0 40 8 40 60 5.3" fill="rgb(226 24 54)"/></svg><svg class="" viewBox="0 0 60 40" aria-hidden="true"><polygon points="0 0 30 0 30 40 0 40" fill="rgb(255 255 255)"/><polygon points="30 0 60 0 45 20 60 40 30 40" fill="rgb(0 71 187)"/></svg><svg class="" viewBox="0 0 60 40" aria-hidden="true"><polygon points="0 0 60 0 60 40 0 40" fill="rgb(255 255 255)"/><polygon points="0 0 15 0 15 10 0 10" fill="rgb(0 71 187)"/><polygon points="30 0 45 0 45 10 30 10" fill="rgb(0 71 187)"/><polygon points="15 10 30 10 30 20 15 20" fill="rgb(0 71 187)"/><polygon points="45 10 60 10 60 20 45 20" fill="rgb(0 71 187)"/><polygon points="0 20 15 20 15 30 0 30" fill="rgb(0 71 187)"/><polygon points="30 20 45 20 45 30 30 30" fill="rgb(0 71 187)"/><polygon points="15 30 30 30 30 40 15 40" fill="rgb(0 71 187)"/><polygon points="45 30 60 30 60 40 45 40" fill="rgb(0 71 187)"/></svg><svg class="" viewBox="0 0 60 40" aria-hidden="true"><polygon points="0 0 20 0 20 40 0 40" fill="rgb(226 24 54)"/><polygon points="20 0 40 0 40 40 20 40" fill="rgb(255 255 255)"/><polygon points="40 0 60 0 60 40 40 40" fill="rgb(0 71 187)"/></svg><span>Vant</span></a>
+<nav aria-label="Main"><a href="index.html#language">Language</a><a href="index.html#playground">Playground</a><a href="index.html#speed">Speed</a><a href="guide.html">Docs</a><a href="https://github.com/lenzebest-max/vant">GitHub</a></nav>
+</header>
+<div class=docs><nav class=side aria-label=Documentation><ul><li><a href="guide.html">Guide</a></li><li><a href="library.html" aria-current=page>Library</a><ul><li><a href="#core">core</a></li><li><a href="#std-fs">std.fs</a></li><li><a href="#std-time">std.time</a></li><li><a href="#std-random">std.random</a></li><li><a href="#std-json">std.json</a></li><li><a href="#std-thread">std.thread</a></li><li><a href="#std-net">std.net</a></li><li><a href="#std-http">std.http</a></li><li><a href="#std-process">std.process</a></li><li><a href="#std-regex">std.regex</a></li><li><a href="#std-encode">std.encode</a></li></ul></li><li><a href="spec.html">Language reference</a></li><li><a href="memory.html">Memory</a></li><li><a href="vant-agent-guide.html">Agent guide</a></li><li><a href="benchmarks.html">Benchmarks</a></li><li><a href="limitations.html">Limitations</a></li><li><a href="architecture.html">Inside the compiler</a></li><li><a href="decisions.html">Decisions</a></li><li><a href="roadmap.html">Roadmap</a></li></ul></nav><main id=main class=text><h1>Standard library</h1><p>These are the signatures that the compiler knows, as printed by <code>vant doc</code>. Names in <code>core</code> are always available; the others need an import, such as <code>import std.fs</code>.</p><h2 id="core">core</h2><pre class=code><code><i class=c>/// The ratio of a circle's circumference to its diameter.</i>
+<i class=k>const</i> <i class=t>PI</i>: <i class=t>f64</i> = <i class=n>3.141592653589793</i>
+<i class=c>/// A growable sequence. Elements are stored side by side without headers.</i>
+<i class=k>struct</i> <i class=t>List</i>[<i class=t>T</i>]
+<i class=k>enum</i> <i class=t>Optional</i>[<i class=t>T</i>] {
+    <i class=k>none</i>
+    <i class=f>some</i>(value: <i class=t>T</i>)
+}
+<i class=k>enum</i> <i class=t>Result</i>[<i class=t>T</i>] {
+    <i class=f>ok</i>(value: <i class=t>T</i>)
+    <i class=f>err</i>(error: <i class=t>Error</i>)
+}
+<i class=k>struct</i> <i class=t>Error</i> {
+    message: <i class=t>str</i>
+    code: <i class=t>int</i> = <i class=n>0</i>
+}
+<i class=c>/// Keys with values. Iteration follows insertion order until something is removed.</i>
+<i class=k>struct</i> <i class=t>Map</i>[<i class=t>K</i>, <i class=t>V</i>]
+<i class=c>/// Distinct values.</i>
+<i class=k>struct</i> <i class=t>Set</i>[<i class=t>T</i>]
+<i class=c>/// Explicitly shared, read-only ownership with a reference count.</i>
+<i class=k>struct</i> <i class=t>Shared</i>[<i class=t>T</i>]
+<i class=k>impl</i> <i class=t>Error</i> {
+    <i class=k>fn</i> <i class=f>show</i>(<i class=k>self</i>) -&gt; <i class=t>str</i>
+}
+<i class=k>impl</i> <i class=t>T</i>? {
+    <i class=c>/// True when a value is present.</i>
+    <i class=k>fn</i> <i class=f>is_some</i>(<i class=k>self</i>) -&gt; <i class=t>bool</i>
+    <i class=c>/// True when the value is missing.</i>
+    <i class=k>fn</i> <i class=f>is_none</i>(<i class=k>self</i>) -&gt; <i class=t>bool</i>
+}
+<i class=k>impl</i> <i class=t>T</i>! {
+    <i class=c>/// True when the operation succeeded.</i>
+    <i class=k>fn</i> <i class=f>is_ok</i>(<i class=k>self</i>) -&gt; <i class=t>bool</i>
+    <i class=c>/// The value, or `none` when it failed.</i>
+    <i class=k>fn</i> <i class=f>ok</i>(<i class=k>own</i> <i class=k>self</i>) -&gt; <i class=t>T</i>?
+    <i class=c>/// The error message, or an empty text when it succeeded.</i>
+    <i class=k>fn</i> <i class=f>error_text</i>(<i class=k>self</i>) -&gt; <i class=t>str</i>
+}
+<i class=c>/// Write buffered output now.</i>
+<i class=k>fn</i> <i class=f>flush</i>()
+<i class=c>/// End the program immediately with an exit code.</i>
+<i class=k>fn</i> <i class=f>exit</i>(code: <i class=t>int</i>)
+<i class=k>impl</i> <i class=t>List</i>[<i class=t>T</i>] {
+    <i class=k>fn</i> <i class=f>drop</i>(<i class=k>mut</i> <i class=k>self</i>)
+    <i class=k>fn</i> <i class=f>copy</i>(<i class=k>self</i>) -&gt; <i class=t>List</i>[<i class=t>T</i>]
+    <i class=k>fn</i> <i class=f>equals</i>(<i class=k>self</i>, other: <i class=t>List</i>[<i class=t>T</i>]) -&gt; <i class=t>bool</i>
+    <i class=k>fn</i> <i class=f>less</i>(<i class=k>self</i>, other: <i class=t>List</i>[<i class=t>T</i>]) -&gt; <i class=t>bool</i>
+    <i class=c>/// Add a value at the end.</i>
+    <i class=k>fn</i> <i class=f>push</i>(<i class=k>mut</i> <i class=k>self</i>, <i class=k>own</i> value: <i class=t>T</i>)
+    <i class=c>/// Remove and return the last value.</i>
+    <i class=k>fn</i> <i class=f>pop</i>(<i class=k>mut</i> <i class=k>self</i>) -&gt; <i class=t>T</i>?
+    <i class=c>/// Insert a value before position `index`.</i>
+    <i class=k>fn</i> <i class=f>insert</i>(<i class=k>mut</i> <i class=k>self</i>, index: <i class=t>int</i>, <i class=k>own</i> value: <i class=t>T</i>)
+    <i class=c>/// Remove and return the value at `index`, keeping the order.</i>
+    <i class=k>fn</i> <i class=f>remove</i>(<i class=k>mut</i> <i class=k>self</i>, index: <i class=t>int</i>) -&gt; <i class=t>T</i>
+    <i class=c>/// Remove and return the value at `index` by moving the last one into its place.</i>
+    <i class=k>fn</i> <i class=f>swap_remove</i>(<i class=k>mut</i> <i class=k>self</i>, index: <i class=t>int</i>) -&gt; <i class=t>T</i>
+    <i class=c>/// Drop all elements and keep the memory.</i>
+    <i class=k>fn</i> <i class=f>clear</i>(<i class=k>mut</i> <i class=k>self</i>)
+    <i class=c>/// Keep only the first `count` elements.</i>
+    <i class=k>fn</i> <i class=f>truncate</i>(<i class=k>mut</i> <i class=k>self</i>, count: <i class=t>int</i>)
+    <i class=c>/// Make room for `count` more elements.</i>
+    <i class=k>fn</i> <i class=f>reserve</i>(<i class=k>mut</i> <i class=k>self</i>, count: <i class=t>int</i>)
+    <i class=c>/// Append copies of all values of another list.</i>
+    <i class=k>fn</i> <i class=f>extend</i>(<i class=k>mut</i> <i class=k>self</i>, other: <i class=t>List</i>[<i class=t>T</i>])
+    <i class=c>/// The first element, if any.</i>
+    <i class=k>fn</i> <i class=f>first</i>(<i class=k>self</i>) -&gt; <i class=k>view</i> <i class=t>T</i>?
+    <i class=c>/// The last element, if any.</i>
+    <i class=k>fn</i> <i class=f>last</i>(<i class=k>self</i>) -&gt; <i class=k>view</i> <i class=t>T</i>?
+    <i class=c>/// The element at `index`, if it exists.</i>
+    <i class=k>fn</i> <i class=f>get</i>(<i class=k>self</i>, index: <i class=t>int</i>) -&gt; <i class=k>view</i> <i class=t>T</i>?
+    <i class=c>/// Exchange two elements.</i>
+    <i class=k>fn</i> <i class=f>swap</i>(<i class=k>mut</i> <i class=k>self</i>, a: <i class=t>int</i>, b: <i class=t>int</i>)
+    <i class=k>fn</i> <i class=f>reverse</i>(<i class=k>mut</i> <i class=k>self</i>)
+    <i class=k>fn</i> <i class=f>contains</i>(<i class=k>self</i>, value: <i class=t>T</i>) -&gt; <i class=t>bool</i>
+    <i class=c>/// The position of the first equal element.</i>
+    <i class=k>fn</i> <i class=f>index_of</i>(<i class=k>self</i>, value: <i class=t>T</i>) -&gt; <i class=t>int</i>?
+    <i class=c>/// A new list with `f` applied to every element.</i>
+    <i class=k>fn</i> <i class=f>map</i>(<i class=k>self</i>, f: <i class=k>fn</i>(<i class=t>T</i>) -&gt; <i class=t>U</i>) -&gt; <i class=t>List</i>[<i class=t>U</i>]
+    <i class=c>/// Copies of the elements for which `f` is true.</i>
+    <i class=k>fn</i> <i class=f>filter</i>(<i class=k>self</i>, f: <i class=k>fn</i>(<i class=t>T</i>) -&gt; <i class=t>bool</i>) -&gt; <i class=t>List</i>[<i class=t>T</i>]
+    <i class=c>/// Combine all elements, starting from `start`.</i>
+    <i class=k>fn</i> <i class=f>fold</i>(<i class=k>self</i>, <i class=k>own</i> start: <i class=t>U</i>, f: <i class=k>fn</i>(<i class=k>own</i> <i class=t>U</i>, <i class=t>T</i>) -&gt; <i class=t>U</i>) -&gt; <i class=t>U</i>
+    <i class=k>fn</i> <i class=f>any</i>(<i class=k>self</i>, f: <i class=k>fn</i>(<i class=t>T</i>) -&gt; <i class=t>bool</i>) -&gt; <i class=t>bool</i>
+    <i class=k>fn</i> <i class=f>all</i>(<i class=k>self</i>, f: <i class=k>fn</i>(<i class=t>T</i>) -&gt; <i class=t>bool</i>) -&gt; <i class=t>bool</i>
+    <i class=k>fn</i> <i class=f>count</i>(<i class=k>self</i>, f: <i class=k>fn</i>(<i class=t>T</i>) -&gt; <i class=t>bool</i>) -&gt; <i class=t>int</i>
+    <i class=c>/// The position of the first element for which `f` is true.</i>
+    <i class=k>fn</i> <i class=f>find</i>(<i class=k>self</i>, f: <i class=k>fn</i>(<i class=t>T</i>) -&gt; <i class=t>bool</i>) -&gt; <i class=t>int</i>?
+    <i class=c>/// Keep only the elements for which `f` is true.</i>
+    <i class=k>fn</i> <i class=f>retain</i>(<i class=k>mut</i> <i class=k>self</i>, f: <i class=k>fn</i>(<i class=t>T</i>) -&gt; <i class=t>bool</i>)
+    <i class=k>fn</i> sum[<i class=t>T</i>: <i class=t>Num</i>](<i class=k>self</i>) -&gt; <i class=t>T</i>
+    <i class=k>fn</i> min[<i class=t>T</i>: <i class=t>Ord</i>](<i class=k>self</i>) -&gt; <i class=k>view</i> <i class=t>T</i>?
+    <i class=k>fn</i> max[<i class=t>T</i>: <i class=t>Ord</i>](<i class=k>self</i>) -&gt; <i class=k>view</i> <i class=t>T</i>?
+    <i class=c>/// Sort in ascending order. Equal elements keep their order.</i>
+    <i class=k>fn</i> sort[<i class=t>T</i>: <i class=t>Ord</i>](<i class=k>mut</i> <i class=k>self</i>)
+    <i class=c>/// Sort so that `less(a, b)` holds for neighbours. Equal elements keep their order.</i>
+    <i class=k>fn</i> <i class=f>sort_by</i>(<i class=k>mut</i> <i class=k>self</i>, less: <i class=k>fn</i>(<i class=t>T</i>, <i class=t>T</i>) -&gt; <i class=t>bool</i>)
+    <i class=c>/// The position of `value` in a sorted list, or where it would be inserted.</i>
+    <i class=k>fn</i> search[<i class=t>T</i>: <i class=t>Ord</i>](<i class=k>self</i>, value: <i class=t>T</i>) -&gt; <i class=t>int</i>
+}
+<i class=k>impl</i> <i class=t>List</i>[<i class=t>str</i>] {
+    <i class=c>/// Join the texts with a separator.</i>
+    <i class=k>fn</i> <i class=f>join</i>(<i class=k>self</i>, separator: <i class=t>str</i>) -&gt; <i class=t>str</i>
+}
+<i class=k>impl</i> <i class=t>str</i> {
+    <i class=k>fn</i> <i class=f>drop</i>(<i class=k>mut</i> <i class=k>self</i>)
+    <i class=k>fn</i> <i class=f>copy</i>(<i class=k>self</i>) -&gt; <i class=t>str</i>
+    <i class=k>fn</i> <i class=f>equals</i>(<i class=k>self</i>, other: <i class=t>str</i>) -&gt; <i class=t>bool</i>
+    <i class=k>fn</i> <i class=f>less</i>(<i class=k>self</i>, other: <i class=t>str</i>) -&gt; <i class=t>bool</i>
+    <i class=c>/// Make room for `count` more bytes.</i>
+    <i class=k>fn</i> <i class=f>reserve</i>(<i class=k>mut</i> <i class=k>self</i>, count: <i class=t>int</i>)
+    <i class=c>/// Add text at the end.</i>
+    <i class=k>fn</i> <i class=f>append</i>(<i class=k>mut</i> <i class=k>self</i>, other: <i class=t>str</i>)
+    <i class=c>/// Add one byte at the end.</i>
+    <i class=k>fn</i> <i class=f>append_byte</i>(<i class=k>mut</i> <i class=k>self</i>, byte: <i class=t>u8</i>)
+    <i class=c>/// Add one character at the end.</i>
+    <i class=k>fn</i> <i class=f>append_char</i>(<i class=k>mut</i> <i class=k>self</i>, c: <i class=t>char</i>)
+    <i class=c>/// Empty the text and keep the memory.</i>
+    <i class=k>fn</i> <i class=f>clear</i>(<i class=k>mut</i> <i class=k>self</i>)
+    <i class=c>/// Keep only the first `count` bytes.</i>
+    <i class=k>fn</i> <i class=f>truncate</i>(<i class=k>mut</i> <i class=k>self</i>, count: <i class=t>int</i>)
+    <i class=c>/// The bytes of the text, without copying.</i>
+    <i class=k>fn</i> <i class=f>bytes</i>(<i class=k>self</i>) -&gt; <i class=k>view</i> <i class=t>List</i>[<i class=t>u8</i>]
+    <i class=c>/// Text made from a copy of UTF-8 bytes.</i>
+    <i class=k>fn</i> <i class=f>from_bytes</i>(bytes: <i class=t>List</i>[<i class=t>u8</i>]) -&gt; <i class=t>str</i>
+    <i class=c>/// The character that starts at byte `index`.</i>
+    <i class=k>fn</i> <i class=f>char_at</i>(<i class=k>self</i>, index: <i class=t>int</i>) -&gt; <i class=t>char</i>
+    <i class=c>/// All characters.</i>
+    <i class=k>fn</i> <i class=f>chars</i>(<i class=k>self</i>) -&gt; <i class=t>List</i>[<i class=t>char</i>]
+    <i class=k>fn</i> <i class=f>starts_with</i>(<i class=k>self</i>, prefix: <i class=t>str</i>) -&gt; <i class=t>bool</i>
+    <i class=k>fn</i> <i class=f>ends_with</i>(<i class=k>self</i>, suffix: <i class=t>str</i>) -&gt; <i class=t>bool</i>
+    <i class=c>/// The byte position of `text`, searching from byte `start`.</i>
+    <i class=k>fn</i> <i class=f>find</i>(<i class=k>self</i>, text: <i class=t>str</i>, start: <i class=t>int</i> = <i class=n>0</i>) -&gt; <i class=t>int</i>?
+    <i class=k>fn</i> <i class=f>contains</i>(<i class=k>self</i>, text: <i class=t>str</i>) -&gt; <i class=t>bool</i>
+    <i class=c>/// The text without spaces and line breaks at both ends.</i>
+    <i class=k>fn</i> <i class=f>trim</i>(<i class=k>self</i>) -&gt; <i class=k>view</i> <i class=t>str</i>
+    <i class=c>/// Split at every occurrence of a separator.</i>
+    <i class=k>fn</i> <i class=f>split</i>(<i class=k>self</i>, separator: <i class=t>str</i>) -&gt; <i class=t>List</i>[<i class=t>str</i>]
+    <i class=c>/// The lines, without line endings.</i>
+    <i class=k>fn</i> <i class=f>lines</i>(<i class=k>self</i>) -&gt; <i class=t>List</i>[<i class=t>str</i>]
+    <i class=c>/// The words between spaces and line breaks.</i>
+    <i class=k>fn</i> <i class=f>words</i>(<i class=k>self</i>) -&gt; <i class=t>List</i>[<i class=t>str</i>]
+    <i class=k>fn</i> <i class=f>replace</i>(<i class=k>self</i>, old: <i class=t>str</i>, new: <i class=t>str</i>) -&gt; <i class=t>str</i>
+    <i class=k>fn</i> <i class=k>repeat</i>(<i class=k>self</i>, count: <i class=t>int</i>) -&gt; <i class=t>str</i>
+    <i class=c>/// Lower-case ASCII letters.</i>
+    <i class=k>fn</i> <i class=f>lower</i>(<i class=k>self</i>) -&gt; <i class=t>str</i>
+    <i class=c>/// Upper-case ASCII letters.</i>
+    <i class=k>fn</i> <i class=f>upper</i>(<i class=k>self</i>) -&gt; <i class=t>str</i>
+}
+<i class=k>impl</i> <i class=t>char</i> {
+    <i class=c>/// Number of bytes in UTF-8.</i>
+    <i class=k>fn</i> <i class=f>utf8_len</i>(<i class=k>self</i>) -&gt; <i class=t>int</i>
+    <i class=k>fn</i> <i class=f>is_digit</i>(<i class=k>self</i>) -&gt; <i class=t>bool</i>
+    <i class=k>fn</i> <i class=f>is_letter</i>(<i class=k>self</i>) -&gt; <i class=t>bool</i>
+    <i class=k>fn</i> <i class=f>is_space</i>(<i class=k>self</i>) -&gt; <i class=t>bool</i>
+}
+<i class=k>impl</i> <i class=t>u8</i> {
+    <i class=k>fn</i> <i class=f>is_digit</i>(<i class=k>self</i>) -&gt; <i class=t>bool</i>
+    <i class=k>fn</i> <i class=f>is_letter</i>(<i class=k>self</i>) -&gt; <i class=t>bool</i>
+    <i class=k>fn</i> <i class=f>is_space</i>(<i class=k>self</i>) -&gt; <i class=t>bool</i>
+}
+<i class=k>impl</i> <i class=t>Map</i>[<i class=t>K</i>, <i class=t>V</i>] {
+    <i class=c>/// The value for a key, if present.</i>
+    <i class=k>fn</i> <i class=f>get</i>(<i class=k>self</i>, key: <i class=t>K</i>) -&gt; <i class=k>view</i> <i class=t>V</i>?
+    <i class=k>fn</i> <i class=f>has</i>(<i class=k>self</i>, key: <i class=t>K</i>) -&gt; <i class=t>bool</i>
+    <i class=c>/// The keys as a list, in order of insertion.</i>
+    <i class=k>fn</i> <i class=f>keys</i>(<i class=k>self</i>) -&gt; <i class=t>List</i>[<i class=t>K</i>]
+    <i class=c>/// The values as a list, in order of insertion.</i>
+    <i class=k>fn</i> <i class=f>values</i>(<i class=k>self</i>) -&gt; <i class=t>List</i>[<i class=t>V</i>]
+    <i class=c>/// Keys and values as a list of pairs.</i>
+    <i class=k>fn</i> <i class=f>entries</i>(<i class=k>self</i>) -&gt; <i class=t>List</i>[(<i class=t>K</i>, <i class=t>V</i>)]
+    <i class=c>/// Insert or replace a value. `map[key] = value` does the same.</i>
+    <i class=k>fn</i> <i class=f>set</i>(<i class=k>mut</i> <i class=k>self</i>, <i class=k>own</i> key: <i class=t>K</i>, <i class=k>own</i> value: <i class=t>V</i>)
+    <i class=c>/// Remove a key and return its value. The last entry takes its position.</i>
+    <i class=k>fn</i> <i class=f>remove</i>(<i class=k>mut</i> <i class=k>self</i>, key: <i class=t>K</i>) -&gt; <i class=t>V</i>?
+    <i class=k>fn</i> <i class=f>clear</i>(<i class=k>mut</i> <i class=k>self</i>)
+    <i class=k>fn</i> <i class=f>equals</i>(<i class=k>self</i>, other: <i class=t>Map</i>[<i class=t>K</i>, <i class=t>V</i>]) -&gt; <i class=t>bool</i>
+}
+<i class=k>impl</i> <i class=t>Set</i>[<i class=t>T</i>] {
+    <i class=c>/// Add a value. Returns false when it was already there.</i>
+    <i class=k>fn</i> <i class=f>add</i>(<i class=k>mut</i> <i class=k>self</i>, <i class=k>own</i> value: <i class=t>T</i>) -&gt; <i class=t>bool</i>
+    <i class=k>fn</i> <i class=f>has</i>(<i class=k>self</i>, value: <i class=t>T</i>) -&gt; <i class=t>bool</i>
+    <i class=k>fn</i> <i class=f>remove</i>(<i class=k>mut</i> <i class=k>self</i>, value: <i class=t>T</i>) -&gt; <i class=t>bool</i>
+    <i class=k>fn</i> <i class=f>clear</i>(<i class=k>mut</i> <i class=k>self</i>)
+    <i class=c>/// The values as a list.</i>
+    <i class=k>fn</i> <i class=f>to_list</i>(<i class=k>self</i>) -&gt; <i class=t>List</i>[<i class=t>T</i>]
+}
+<i class=k>impl</i> <i class=t>Shared</i>[<i class=t>T</i>] {
+    <i class=c>/// Move a value into shared memory.</i>
+    <i class=k>fn</i> <i class=f>new</i>(<i class=k>own</i> value: <i class=t>T</i>) -&gt; <i class=t>Shared</i>[<i class=t>T</i>]
+    <i class=c>/// Read the shared value.</i>
+    <i class=k>fn</i> <i class=f>get</i>(<i class=k>self</i>) -&gt; <i class=k>view</i> <i class=t>T</i>
+    <i class=c>/// How many owners exist.</i>
+    <i class=k>fn</i> <i class=f>owners</i>(<i class=k>self</i>) -&gt; <i class=t>int</i>
+    <i class=k>fn</i> <i class=f>copy</i>(<i class=k>self</i>) -&gt; <i class=t>Shared</i>[<i class=t>T</i>]
+    <i class=k>fn</i> <i class=f>drop</i>(<i class=k>mut</i> <i class=k>self</i>)
+    <i class=k>fn</i> <i class=f>equals</i>(<i class=k>self</i>, other: <i class=t>Shared</i>[<i class=t>T</i>]) -&gt; <i class=t>bool</i>
+}
+<i class=k>impl</i> <i class=t>int</i> {
+    <i class=k>fn</i> <i class=f>abs</i>(<i class=k>self</i>) -&gt; <i class=t>int</i>
+    <i class=k>fn</i> <i class=f>min</i>(<i class=k>self</i>, other: <i class=t>int</i>) -&gt; <i class=t>int</i>
+    <i class=k>fn</i> <i class=f>max</i>(<i class=k>self</i>, other: <i class=t>int</i>) -&gt; <i class=t>int</i>
+    <i class=k>fn</i> <i class=f>clamp</i>(<i class=k>self</i>, low: <i class=t>int</i>, high: <i class=t>int</i>) -&gt; <i class=t>int</i>
+    <i class=c>/// `self` to the power of `exponent`.</i>
+    <i class=k>fn</i> <i class=f>pow</i>(<i class=k>self</i>, exponent: <i class=t>int</i>) -&gt; <i class=t>int</i>
+    <i class=c>/// Number of bits that are set.</i>
+    <i class=k>fn</i> <i class=f>bit_count</i>(<i class=k>self</i>) -&gt; <i class=t>int</i>
+    <i class=c>/// Number of zero bits above the highest set bit.</i>
+    <i class=k>fn</i> <i class=f>leading_zeros</i>(<i class=k>self</i>) -&gt; <i class=t>int</i>
+    <i class=c>/// Number of zero bits below the lowest set bit.</i>
+    <i class=k>fn</i> <i class=f>trailing_zeros</i>(<i class=k>self</i>) -&gt; <i class=t>int</i>
+    <i class=c>/// Remainder that is never negative.</i>
+    <i class=k>fn</i> <i class=f>modulo</i>(<i class=k>self</i>, n: <i class=t>int</i>) -&gt; <i class=t>int</i>
+    <i class=c>/// Read a whole number such as `-42`.</i>
+    <i class=k>fn</i> <i class=f>parse</i>(text: <i class=t>str</i>) -&gt; <i class=t>int</i>!
+}
+<i class=k>impl</i> <i class=t>f64</i> {
+    <i class=k>fn</i> <i class=f>sqrt</i>(<i class=k>self</i>) -&gt; <i class=t>f64</i>
+    <i class=k>fn</i> <i class=f>floor</i>(<i class=k>self</i>) -&gt; <i class=t>f64</i>
+    <i class=k>fn</i> <i class=f>ceil</i>(<i class=k>self</i>) -&gt; <i class=t>f64</i>
+    <i class=k>fn</i> <i class=f>trunc</i>(<i class=k>self</i>) -&gt; <i class=t>f64</i>
+    <i class=c>/// Nearest whole number, halves away from zero.</i>
+    <i class=k>fn</i> <i class=f>round</i>(<i class=k>self</i>) -&gt; <i class=t>f64</i>
+    <i class=k>fn</i> <i class=f>abs</i>(<i class=k>self</i>) -&gt; <i class=t>f64</i>
+    <i class=k>fn</i> <i class=f>min</i>(<i class=k>self</i>, other: <i class=t>f64</i>) -&gt; <i class=t>f64</i>
+    <i class=k>fn</i> <i class=f>max</i>(<i class=k>self</i>, other: <i class=t>f64</i>) -&gt; <i class=t>f64</i>
+    <i class=k>fn</i> <i class=f>clamp</i>(<i class=k>self</i>, low: <i class=t>f64</i>, high: <i class=t>f64</i>) -&gt; <i class=t>f64</i>
+    <i class=k>fn</i> <i class=f>sin</i>(<i class=k>self</i>) -&gt; <i class=t>f64</i>
+    <i class=k>fn</i> <i class=f>cos</i>(<i class=k>self</i>) -&gt; <i class=t>f64</i>
+    <i class=k>fn</i> <i class=f>tan</i>(<i class=k>self</i>) -&gt; <i class=t>f64</i>
+    <i class=k>fn</i> <i class=f>asin</i>(<i class=k>self</i>) -&gt; <i class=t>f64</i>
+    <i class=k>fn</i> <i class=f>acos</i>(<i class=k>self</i>) -&gt; <i class=t>f64</i>
+    <i class=k>fn</i> <i class=f>atan</i>(<i class=k>self</i>) -&gt; <i class=t>f64</i>
+    <i class=c>/// The angle of the point (x, self).</i>
+    <i class=k>fn</i> <i class=f>atan2</i>(<i class=k>self</i>, x: <i class=t>f64</i>) -&gt; <i class=t>f64</i>
+    <i class=k>fn</i> <i class=f>exp</i>(<i class=k>self</i>) -&gt; <i class=t>f64</i>
+    <i class=c>/// Natural logarithm.</i>
+    <i class=k>fn</i> <i class=f>ln</i>(<i class=k>self</i>) -&gt; <i class=t>f64</i>
+    <i class=k>fn</i> <i class=f>log2</i>(<i class=k>self</i>) -&gt; <i class=t>f64</i>
+    <i class=k>fn</i> <i class=f>log10</i>(<i class=k>self</i>) -&gt; <i class=t>f64</i>
+    <i class=k>fn</i> <i class=f>pow</i>(<i class=k>self</i>, exponent: <i class=t>f64</i>) -&gt; <i class=t>f64</i>
+    <i class=k>fn</i> <i class=f>is_nan</i>(<i class=k>self</i>) -&gt; <i class=t>bool</i>
+    <i class=k>fn</i> <i class=f>is_finite</i>(<i class=k>self</i>) -&gt; <i class=t>bool</i>
+    <i class=c>/// The raw bits.</i>
+    <i class=k>fn</i> <i class=f>bits</i>(<i class=k>self</i>) -&gt; <i class=t>int</i>
+    <i class=k>fn</i> <i class=f>from_bits</i>(bits: <i class=t>int</i>) -&gt; <i class=t>f64</i>
+    <i class=c>/// Read a number such as `-1.5e3`.</i>
+    <i class=k>fn</i> <i class=f>parse</i>(text: <i class=t>str</i>) -&gt; <i class=t>f64</i>!
+}
+<i class=k>impl</i> <i class=t>f32</i> {
+    <i class=k>fn</i> <i class=f>sqrt</i>(<i class=k>self</i>) -&gt; <i class=t>f32</i>
+    <i class=k>fn</i> <i class=f>abs</i>(<i class=k>self</i>) -&gt; <i class=t>f32</i>
+    <i class=k>fn</i> <i class=f>min</i>(<i class=k>self</i>, other: <i class=t>f32</i>) -&gt; <i class=t>f32</i>
+    <i class=k>fn</i> <i class=f>max</i>(<i class=k>self</i>, other: <i class=t>f32</i>) -&gt; <i class=t>f32</i>
+    <i class=k>fn</i> <i class=f>sin</i>(<i class=k>self</i>) -&gt; <i class=t>f32</i>
+    <i class=k>fn</i> <i class=f>cos</i>(<i class=k>self</i>) -&gt; <i class=t>f32</i>
+    <i class=k>fn</i> <i class=f>floor</i>(<i class=k>self</i>) -&gt; <i class=t>f32</i>
+}
+<i class=k>fn</i> min[<i class=t>T</i>: <i class=t>Ord</i>](a: <i class=t>T</i>, b: <i class=t>T</i>) -&gt; <i class=t>T</i>
+<i class=k>fn</i> max[<i class=t>T</i>: <i class=t>Ord</i>](a: <i class=t>T</i>, b: <i class=t>T</i>) -&gt; <i class=t>T</i>
+<i class=c>/// Command-line arguments; the first one is the program itself.</i>
+<i class=k>fn</i> <i class=f>args</i>() -&gt; <i class=t>List</i>[<i class=t>str</i>]
+<i class=c>/// Read one line from standard input, or `none` at the end.</i>
+<i class=k>fn</i> <i class=f>read_line</i>() -&gt; <i class=t>str</i>?
+</code></pre><h2 id="std-fs">std.fs</h2><pre class=code><code><i class=c>/// Read a whole file as text. Invalid UTF-8 bytes are kept as they are.</i>
+<i class=k>fn</i> <i class=f>read</i>(path: <i class=t>str</i>) -&gt; <i class=t>str</i>!
+<i class=c>/// Read a whole file as bytes.</i>
+<i class=k>fn</i> <i class=f>read_bytes</i>(path: <i class=t>str</i>) -&gt; <i class=t>List</i>[<i class=t>u8</i>]!
+<i class=k>fn</i> <i class=f>put</i>(path: <i class=t>str</i>, mode: <i class=t>int</i>, data: <i class=t>int</i>, count: <i class=t>int</i>) -&gt; ()!
+<i class=c>/// Create or replace a file.</i>
+<i class=k>fn</i> <i class=f>write</i>(path: <i class=t>str</i>, text: <i class=t>str</i>) -&gt; ()!
+<i class=c>/// Create or replace a file.</i>
+<i class=k>fn</i> <i class=f>write_bytes</i>(path: <i class=t>str</i>, data: <i class=t>List</i>[<i class=t>u8</i>]) -&gt; ()!
+<i class=c>/// Add text at the end of a file, creating it if needed.</i>
+<i class=k>fn</i> <i class=f>append</i>(path: <i class=t>str</i>, text: <i class=t>str</i>) -&gt; ()!
+<i class=k>fn</i> <i class=f>exists</i>(path: <i class=t>str</i>) -&gt; <i class=t>bool</i>
+<i class=k>fn</i> <i class=f>is_dir</i>(path: <i class=t>str</i>) -&gt; <i class=t>bool</i>
+<i class=c>/// Create a folder and its parents. An existing folder is fine.</i>
+<i class=k>fn</i> <i class=f>make_dir</i>(path: <i class=t>str</i>) -&gt; ()!
+<i class=c>/// Delete a file.</i>
+<i class=k>fn</i> <i class=f>remove</i>(path: <i class=t>str</i>) -&gt; ()!
+<i class=c>/// Delete an empty folder.</i>
+<i class=k>fn</i> <i class=f>remove_dir</i>(path: <i class=t>str</i>) -&gt; ()!
+<i class=c>/// Rename or move a file. An existing target is replaced.</i>
+<i class=k>fn</i> <i class=f>rename</i>(from: <i class=t>str</i>, to: <i class=t>str</i>) -&gt; ()!
+<i class=c>/// Names in a folder, sorted.</i>
+<i class=k>fn</i> <i class=f>list</i>(path: <i class=t>str</i>) -&gt; <i class=t>List</i>[<i class=t>str</i>]!
+<i class=c>/// All files below a folder, as paths, sorted.</i>
+<i class=k>fn</i> <i class=f>walk</i>(path: <i class=t>str</i>) -&gt; <i class=t>List</i>[<i class=t>str</i>]!
+<i class=k>fn</i> <i class=f>cut</i>(path: <i class=t>str</i>) -&gt; <i class=t>int</i>
+<i class=c>/// Put two parts of a path together.</i>
+<i class=k>fn</i> <i class=f>join</i>(a: <i class=t>str</i>, b: <i class=t>str</i>) -&gt; <i class=t>str</i>
+<i class=c>/// The last part of a path: `a/b.txt` gives `b.txt`.</i>
+<i class=k>fn</i> <i class=f>name</i>(path: <i class=t>str</i>) -&gt; <i class=k>view</i> <i class=t>str</i>
+<i class=c>/// Everything before the last part: `a/b.txt` gives `a`.</i>
+<i class=k>fn</i> <i class=f>parent</i>(path: <i class=t>str</i>) -&gt; <i class=k>view</i> <i class=t>str</i>
+<i class=c>/// The ending without the dot: `a/b.txt` gives `txt`.</i>
+<i class=k>fn</i> <i class=f>extension</i>(path: <i class=t>str</i>) -&gt; <i class=k>view</i> <i class=t>str</i>
+</code></pre><h2 id="std-time">std.time</h2><pre class=code><code><i class=k>struct</i> <i class=t>Timer</i> { start: <i class=t>int</i> = <i class=f>os_nanos</i>() }
+<i class=k>struct</i> <i class=t>Date</i> {
+    year: <i class=t>int</i>
+    month: <i class=t>int</i>
+    day: <i class=t>int</i>
+    hour: <i class=t>int</i> = <i class=n>0</i>
+    minute: <i class=t>int</i> = <i class=n>0</i>
+    second: <i class=t>int</i> = <i class=n>0</i>
+}
+<i class=c>/// Seconds since 1970-01-01 UTC.</i>
+<i class=k>fn</i> <i class=f>now</i>() -&gt; <i class=t>f64</i>
+<i class=c>/// Wait for a number of milliseconds.</i>
+<i class=k>fn</i> <i class=f>sleep</i>(ms: <i class=t>int</i>)
+<i class=k>impl</i> <i class=t>Timer</i> {
+    <i class=k>fn</i> <i class=f>nanos</i>(<i class=k>self</i>) -&gt; <i class=t>int</i>
+    <i class=k>fn</i> <i class=f>ms</i>(<i class=k>self</i>) -&gt; <i class=t>f64</i>
+    <i class=k>fn</i> <i class=f>seconds</i>(<i class=k>self</i>) -&gt; <i class=t>f64</i>
+}
+<i class=c>/// Start measuring.</i>
+<i class=k>fn</i> <i class=f>start</i>() -&gt; <i class=t>Timer</i>
+<i class=c>/// Convert seconds since 1970 to a date.</i>
+<i class=k>fn</i> <i class=f>date</i>(seconds: <i class=t>f64</i>) -&gt; <i class=t>Date</i>
+<i class=k>impl</i> <i class=t>Date</i> {
+    <i class=c>/// Seconds since 1970.</i>
+    <i class=k>fn</i> <i class=f>seconds</i>(<i class=k>self</i>) -&gt; <i class=t>f64</i>
+    <i class=c>/// 0 for Monday to 6 for Sunday.</i>
+    <i class=k>fn</i> <i class=f>weekday</i>(<i class=k>self</i>) -&gt; <i class=t>int</i>
+    <i class=c>/// ISO 8601, such as `2027-01-01T12:30:00Z`.</i>
+    <i class=k>fn</i> <i class=f>show</i>(<i class=k>self</i>) -&gt; <i class=t>str</i>
+}
+</code></pre><h2 id="std-random">std.random</h2><pre class=code><code><i class=k>struct</i> <i class=t>Rng</i> {
+    a: <i class=t>int</i>
+    b: <i class=t>int</i>
+    c: <i class=t>int</i>
+    d: <i class=t>int</i>
+}
+<i class=c>/// A generator with a fixed seed.</i>
+<i class=k>fn</i> <i class=f>seeded</i>(seed: <i class=t>int</i>) -&gt; <i class=t>Rng</i>
+<i class=c>/// A generator seeded from the clock.</i>
+<i class=k>fn</i> <i class=f>new</i>() -&gt; <i class=t>Rng</i>
+<i class=k>fn</i> <i class=f>ushr</i>(x: <i class=t>int</i>, n: <i class=t>int</i>) -&gt; <i class=t>int</i>
+<i class=k>fn</i> <i class=f>rotl</i>(x: <i class=t>int</i>, k: <i class=t>int</i>) -&gt; <i class=t>int</i>
+<i class=k>impl</i> <i class=t>Rng</i> {
+    <i class=c>/// 64 random bits.</i>
+    <i class=k>fn</i> <i class=f>next_int</i>(<i class=k>mut</i> <i class=k>self</i>) -&gt; <i class=t>int</i>
+    <i class=c>/// A whole number from `low` up to but not including `high`.</i>
+    <i class=k>fn</i> <i class=f>range</i>(<i class=k>mut</i> <i class=k>self</i>, low: <i class=t>int</i>, high: <i class=t>int</i>) -&gt; <i class=t>int</i>
+    <i class=c>/// A number from 0 up to but not including 1.</i>
+    <i class=k>fn</i> <i class=f>float</i>(<i class=k>mut</i> <i class=k>self</i>) -&gt; <i class=t>f64</i>
+    <i class=c>/// True with the given probability.</i>
+    <i class=k>fn</i> <i class=f>chance</i>(<i class=k>mut</i> <i class=k>self</i>, p: <i class=t>f64</i>) -&gt; <i class=t>bool</i>
+    <i class=c>/// Put a list into random order.</i>
+    <i class=k>fn</i> <i class=f>shuffle</i>(<i class=k>mut</i> <i class=k>self</i>, <i class=k>mut</i> xs: <i class=t>List</i>[<i class=t>T</i>])
+}
+</code></pre><h2 id="std-json">std.json</h2><pre class=code><code><i class=k>const</i> <i class=t>NOTHING</i>: <i class=t>Json</i> = .null
+<i class=k>const</i> <i class=t>NO_ITEMS</i>: <i class=t>List</i>[<i class=t>Json</i>] = []
+<i class=k>enum</i> <i class=t>Json</i> {
+    null
+    <i class=t>bool</i>(value: <i class=t>bool</i>)
+    <i class=f>number</i>(value: <i class=t>f64</i>)
+    <i class=f>text</i>(value: <i class=t>str</i>)
+    <i class=f>list</i>(items: <i class=t>List</i>[<i class=t>Json</i>])
+    <i class=f>object</i>(fields: <i class=t>Map</i>[<i class=t>str</i>, <i class=t>Json</i>])
+}
+<i class=c>/// Read JSON text.</i>
+<i class=k>fn</i> <i class=f>parse</i>(text: <i class=t>str</i>) -&gt; <i class=t>Json</i>!
+<i class=k>impl</i> <i class=t>Json</i> {
+    <i class=c>/// A field of an object, or `null`.</i>
+    <i class=k>fn</i> <i class=f>get</i>(<i class=k>self</i>, key: <i class=t>str</i>) -&gt; <i class=k>view</i> <i class=t>Json</i>
+    <i class=c>/// An item of a list, or `null`.</i>
+    <i class=k>fn</i> <i class=f>at</i>(<i class=k>self</i>, index: <i class=t>int</i>) -&gt; <i class=k>view</i> <i class=t>Json</i>
+    <i class=k>fn</i> <i class=f>is_null</i>(<i class=k>self</i>) -&gt; <i class=t>bool</i>
+    <i class=k>fn</i> <i class=f>as_text</i>(<i class=k>self</i>) -&gt; <i class=t>str</i>?
+    <i class=k>fn</i> <i class=f>as_number</i>(<i class=k>self</i>) -&gt; <i class=t>f64</i>?
+    <i class=k>fn</i> <i class=f>as_int</i>(<i class=k>self</i>) -&gt; <i class=t>int</i>?
+    <i class=k>fn</i> <i class=f>as_bool</i>(<i class=k>self</i>) -&gt; <i class=t>bool</i>?
+    <i class=c>/// The items of a list; empty for anything else.</i>
+    <i class=k>fn</i> <i class=f>items</i>(<i class=k>self</i>) -&gt; <i class=k>view</i> <i class=t>List</i>[<i class=t>Json</i>]
+    <i class=c>/// JSON text with line breaks and indentation.</i>
+    <i class=k>fn</i> <i class=f>pretty</i>(<i class=k>self</i>) -&gt; <i class=t>str</i>
+}
+<i class=k>impl</i> <i class=t>Parser</i> {
+    <i class=k>fn</i> <i class=f>error</i>(<i class=k>self</i>, what: <i class=t>str</i>) -&gt; <i class=t>Error</i>
+    <i class=k>fn</i> <i class=f>peek</i>(<i class=k>self</i>) -&gt; <i class=t>u8</i>
+    <i class=k>fn</i> <i class=f>space</i>(<i class=k>mut</i> <i class=k>self</i>)
+    <i class=k>fn</i> <i class=f>word</i>(<i class=k>mut</i> <i class=k>self</i>, w: <i class=t>str</i>) -&gt; <i class=t>bool</i>
+    <i class=k>fn</i> <i class=f>value</i>(<i class=k>mut</i> <i class=k>self</i>, depth: <i class=t>int</i>) -&gt; <i class=t>Json</i>!
+    <i class=k>fn</i> <i class=f>hex4</i>(<i class=k>mut</i> <i class=k>self</i>) -&gt; <i class=t>int</i>!
+    <i class=k>fn</i> <i class=f>string</i>(<i class=k>mut</i> <i class=k>self</i>) -&gt; <i class=t>str</i>!
+}
+</code></pre><h2 id="std-thread">std.thread</h2><pre class=code><code><i class=k>struct</i> <i class=t>Counter</i> { cell: <i class=t>Ptr</i>[<i class=t>int</i>] }
+<i class=c>/// Number of processor cores.</i>
+<i class=k>fn</i> <i class=f>cores</i>() -&gt; <i class=t>int</i>
+<i class=c>/// Call `f(i)` for every `i` in `0..count`, spread over the cores.</i>
+<i class=k>fn</i> <i class=f>each</i>(count: <i class=t>int</i>, f: <i class=k>sync</i> <i class=k>fn</i>(<i class=t>int</i>))
+<i class=c>/// Apply `f` to every element, spread over the cores. The order is kept.</i>
+<i class=k>fn</i> <i class=f>map</i>(xs: <i class=t>List</i>[<i class=t>T</i>], f: <i class=k>sync</i> <i class=k>fn</i>(<i class=t>T</i>) -&gt; <i class=t>U</i>) -&gt; <i class=t>List</i>[<i class=t>U</i>]
+<i class=c>/// A shared counter that starts at `value`.</i>
+<i class=k>fn</i> <i class=f>counter</i>(value: <i class=t>int</i>) -&gt; <i class=t>Counter</i>
+<i class=k>impl</i> <i class=t>Counter</i> {
+    <i class=c>/// Add and return the previous value.</i>
+    <i class=k>fn</i> <i class=f>add</i>(<i class=k>self</i>, n: <i class=t>int</i>) -&gt; <i class=t>int</i>
+    <i class=k>fn</i> <i class=f>get</i>(<i class=k>self</i>) -&gt; <i class=t>int</i>
+    <i class=k>fn</i> <i class=f>drop</i>(<i class=k>mut</i> <i class=k>self</i>)
+    <i class=k>fn</i> <i class=f>copy</i>(<i class=k>self</i>) -&gt; <i class=t>Counter</i>
+}
+</code></pre><h2 id="std-net">std.net</h2><pre class=code><code><i class=k>struct</i> <i class=t>Connection</i> { handle: <i class=t>int</i> }
+<i class=k>struct</i> <i class=t>Listener</i> { handle: <i class=t>int</i> }
+<i class=c>/// Connect to a server.</i>
+<i class=k>fn</i> <i class=f>open</i>(host: <i class=t>str</i>, port: <i class=t>int</i>) -&gt; <i class=t>Connection</i>!
+<i class=c>/// Wait for connections from this computer. With `public`, from other computers too.</i>
+<i class=k>fn</i> <i class=f>serve</i>(port: <i class=t>int</i>, public: <i class=t>bool</i> = <i class=k>false</i>) -&gt; <i class=t>Listener</i>!
+<i class=k>impl</i> <i class=t>Listener</i> {
+    <i class=c>/// Wait for the next connection.</i>
+    <i class=k>fn</i> <i class=f>next_connection</i>(<i class=k>self</i>) -&gt; <i class=t>Connection</i>!
+    <i class=k>fn</i> <i class=f>drop</i>(<i class=k>mut</i> <i class=k>self</i>)
+    <i class=k>fn</i> <i class=f>copy</i>(<i class=k>self</i>) -&gt; <i class=t>Listener</i>
+}
+<i class=k>impl</i> <i class=t>Connection</i> {
+    <i class=c>/// Read what has arrived, up to `max` bytes. Empty text means the other side closed.</i>
+    <i class=k>fn</i> <i class=f>read</i>(<i class=k>self</i>, max: <i class=t>int</i> = <i class=n>65536</i>) -&gt; <i class=t>str</i>!
+    <i class=k>fn</i> <i class=f>write</i>(<i class=k>self</i>, text: <i class=t>str</i>) -&gt; ()!
+    <i class=c>/// Give up reading after this many milliseconds.</i>
+    <i class=k>fn</i> <i class=f>timeout</i>(<i class=k>self</i>, ms: <i class=t>int</i>)
+    <i class=k>fn</i> <i class=f>drop</i>(<i class=k>mut</i> <i class=k>self</i>)
+    <i class=k>fn</i> <i class=f>copy</i>(<i class=k>self</i>) -&gt; <i class=t>Connection</i>
+}
+</code></pre><h2 id="std-http">std.http</h2><pre class=code><code><i class=k>struct</i> <i class=t>Url</i> {
+    secure: <i class=t>bool</i>
+    host: <i class=t>str</i>
+    port: <i class=t>int</i>
+    path: <i class=t>str</i>
+}
+<i class=k>struct</i> <i class=t>Response</i> {
+    status: <i class=t>int</i> = <i class=n>200</i>
+    body: <i class=t>str</i> = <i class=s>&quot;&quot;</i>
+    kind: <i class=t>str</i> = <i class=s>&quot;text/plain; charset=utf-8&quot;</i>
+}
+<i class=k>struct</i> <i class=t>Request</i> {
+    method: <i class=t>str</i>
+    path: <i class=t>str</i>
+    query: <i class=t>Map</i>[<i class=t>str</i>, <i class=t>str</i>] = [:]
+    headers: <i class=t>Map</i>[<i class=t>str</i>, <i class=t>str</i>] = [:]
+    body: <i class=t>str</i> = <i class=s>&quot;&quot;</i>
+}
+<i class=c>/// Take an address apart.</i>
+<i class=k>fn</i> <i class=f>parse_url</i>(url: <i class=t>str</i>) -&gt; <i class=t>Url</i>!
+<i class=c>/// Download an address. Redirects are followed and certificates are checked.</i>
+<i class=k>fn</i> <i class=f>get</i>(url: <i class=t>str</i>) -&gt; <i class=t>Response</i>!
+<i class=c>/// Send a body, such as JSON.</i>
+<i class=k>fn</i> <i class=f>post</i>(url: <i class=t>str</i>, body: <i class=t>str</i>, kind: <i class=t>str</i> = <i class=s>&quot;application/json&quot;</i>) -&gt; <i class=t>Response</i>!
+<i class=c>/// Send any request. `headers` holds lines that end in `\r\n`.</i>
+<i class=k>fn</i> <i class=f>request</i>(method: <i class=t>str</i>, url: <i class=t>str</i>, body: <i class=t>str</i>, headers: <i class=t>str</i>) -&gt; <i class=t>Response</i>!
+<i class=k>impl</i> <i class=t>Handle</i> {
+    <i class=k>fn</i> <i class=f>drop</i>(<i class=k>mut</i> <i class=k>self</i>)
+}
+<i class=c>/// Turn `%20` and `+` back into characters.</i>
+<i class=k>fn</i> <i class=f>decode</i>(text: <i class=t>str</i>) -&gt; <i class=t>str</i>
+<i class=c>/// Read one request from a connection.</i>
+<i class=k>fn</i> <i class=f>read_request</i>(c: net.<i class=t>Connection</i>) -&gt; <i class=t>Request</i>!
+<i class=c>/// Answer requests from this computer forever, one at a time.</i>
+<i class=k>fn</i> <i class=f>serve</i>(port: <i class=t>int</i>, handler: <i class=k>fn</i>(<i class=t>Request</i>) -&gt; <i class=t>Response</i>) -&gt; ()!
+</code></pre><h2 id="std-process">std.process</h2><pre class=code><code><i class=k>struct</i> <i class=t>Output</i> {
+    code: <i class=t>int</i>
+    text: <i class=t>str</i>
+}
+<i class=c>/// Environment variable, if set.</i>
+<i class=k>fn</i> <i class=f>env</i>(name: <i class=t>str</i>) -&gt; <i class=t>str</i>?
+<i class=c>/// Run a program without a shell, wait for it, and collect everything it prints.</i>
+<i class=k>fn</i> <i class=f>run</i>(program: <i class=t>str</i>, args: <i class=t>List</i>[<i class=t>str</i>] = [], dir: <i class=t>str</i> = <i class=s>&quot;&quot;</i>) -&gt; <i class=t>Output</i>!
+</code></pre><h2 id="std-regex">std.regex</h2><pre class=code><code><i class=k>struct</i> <i class=t>Regex</i> {
+    ops: <i class=t>List</i>[<i class=t>Op</i>]
+    sets: <i class=t>List</i>[<i class=t>List</i>[<i class=t>bool</i>]]
+    groups: <i class=t>int</i>
+}
+<i class=k>struct</i> <i class=t>Match</i> {
+    groups: <i class=t>List</i>[(<i class=t>int</i>, <i class=t>int</i>)]
+}
+<i class=k>impl</i> <i class=t>Match</i> {
+    <i class=k>fn</i> <i class=f>start</i>(<i class=k>self</i>) -&gt; <i class=t>int</i>
+    <i class=k>fn</i> <i class=f>end</i>(<i class=k>self</i>) -&gt; <i class=t>int</i>
+    <i class=c>/// The text of a group; empty when the group was not used.</i>
+    <i class=k>fn</i> <i class=f>text</i>(<i class=k>self</i>, source: <i class=t>str</i>, group: <i class=t>int</i> = <i class=n>0</i>) -&gt; <i class=t>str</i>
+}
+<i class=c>/// Compile a pattern.</i>
+<i class=k>fn</i> <i class=f>new</i>(pattern: <i class=t>str</i>) -&gt; <i class=t>Regex</i>!
+<i class=k>impl</i> <i class=t>Compiler</i> {
+    <i class=k>fn</i> <i class=f>more</i>(<i class=k>self</i>) -&gt; <i class=t>bool</i>
+    <i class=k>fn</i> <i class=f>eat</i>(<i class=k>mut</i> <i class=k>self</i>, c: <i class=t>u8</i>) -&gt; <i class=t>bool</i>
+    <i class=c>/// Insert an instruction and move the targets behind it.</i>
+    <i class=k>fn</i> <i class=f>insert</i>(<i class=k>mut</i> <i class=k>self</i>, at: <i class=t>int</i>, op: <i class=t>Op</i>)
+    <i class=k>fn</i> <i class=f>choice</i>(<i class=k>mut</i> <i class=k>self</i>, depth: <i class=t>int</i>) -&gt; ()!
+    <i class=k>fn</i> <i class=f>sequence</i>(<i class=k>mut</i> <i class=k>self</i>, depth: <i class=t>int</i>) -&gt; ()!
+    <i class=k>fn</i> <i class=f>repeated</i>(<i class=k>mut</i> <i class=k>self</i>, start: <i class=t>int</i>) -&gt; ()!
+    <i class=k>fn</i> <i class=f>paste</i>(<i class=k>mut</i> <i class=k>self</i>, body: <i class=t>List</i>[<i class=t>Op</i>], from: <i class=t>int</i>)
+    <i class=k>fn</i> <i class=f>atom</i>(<i class=k>mut</i> <i class=k>self</i>, depth: <i class=t>int</i>) -&gt; ()!
+}
+<i class=k>impl</i> <i class=t>Regex</i> {
+    <i class=c>/// The first match at or after byte `start`.</i>
+    <i class=k>fn</i> <i class=f>find</i>(<i class=k>self</i>, text: <i class=t>str</i>, start: <i class=t>int</i> = <i class=n>0</i>) -&gt; <i class=t>Match</i>?
+    <i class=k>fn</i> <i class=f>matches</i>(<i class=k>self</i>, text: <i class=t>str</i>) -&gt; <i class=t>bool</i>
+    <i class=c>/// All matches that do not overlap.</i>
+    <i class=k>fn</i> <i class=f>find_all</i>(<i class=k>self</i>, text: <i class=t>str</i>) -&gt; <i class=t>List</i>[<i class=t>Match</i>]
+    <i class=c>/// Replace every match. `$1` to `$9` insert groups.</i>
+    <i class=k>fn</i> <i class=f>replace</i>(<i class=k>self</i>, text: <i class=t>str</i>, with: <i class=t>str</i>) -&gt; <i class=t>str</i>
+}
+</code></pre><h2 id="std-encode">std.encode</h2><pre class=code><code><i class=k>const</i> <i class=t>DIGITS</i>: <i class=t>str</i> = <i class=s>&quot;ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/&quot;</i>
+<i class=k>private</i> <i class=k>const</i> <i class=t>ROUNDS</i>: <i class=t>List</i>[<i class=t>u32</i>] = [<i class=n>0x428a2f98</i>, <i class=n>0x71374491</i>, <i class=n>0xb5c0fbcf</i>, <i class=n>0xe9b5dba5</i>, <i class=n>0x3956c25b</i>, <i class=n>0x59f111f1</i>, <i class=n>0x923f82a4</i>, <i class=n>0xab1c5ed5</i>, <i class=n>0xd807aa98</i>, <i class=n>0x12835b01</i>, <i class=n>0x243185be</i>, <i class=n>0x550c7dc3</i>, <i class=n>0x72be5d74</i>, <i class=n>0x80deb1fe</i>, <i class=n>0x9bdc06a7</i>, <i class=n>0xc19bf174</i>, <i class=n>0xe49b69c1</i>, <i class=n>0xefbe4786</i>, <i class=n>0x0fc19dc6</i>, <i class=n>0x240ca1cc</i>, <i class=n>0x2de92c6f</i>, <i class=n>0x4a7484aa</i>, <i class=n>0x5cb0a9dc</i>, <i class=n>0x76f988da</i>, <i class=n>0x983e5152</i>, <i class=n>0xa831c66d</i>, <i class=n>0xb00327c8</i>, <i class=n>0xbf597fc7</i>, <i class=n>0xc6e00bf3</i>, <i class=n>0xd5a79147</i>, <i class=n>0x06ca6351</i>, <i class=n>0x14292967</i>, <i class=n>0x27b70a85</i>, <i class=n>0x2e1b2138</i>, <i class=n>0x4d2c6dfc</i>, <i class=n>0x53380d13</i>, <i class=n>0x650a7354</i>, <i class=n>0x766a0abb</i>, <i class=n>0x81c2c92e</i>, <i class=n>0x92722c85</i>, <i class=n>0xa2bfe8a1</i>, <i class=n>0xa81a664b</i>, <i class=n>0xc24b8b70</i>, <i class=n>0xc76c51a3</i>, <i class=n>0xd192e819</i>, <i class=n>0xd6990624</i>, <i class=n>0xf40e3585</i>, <i class=n>0x106aa070</i>, <i class=n>0x19a4c116</i>, <i class=n>0x1e376c08</i>, <i class=n>0x2748774c</i>, <i class=n>0x34b0bcb5</i>, <i class=n>0x391c0cb3</i>, <i class=n>0x4ed8aa4a</i>, <i class=n>0x5b9cca4f</i>, <i class=n>0x682e6ff3</i>, <i class=n>0x748f82ee</i>, <i class=n>0x78a5636f</i>, <i class=n>0x84c87814</i>, <i class=n>0x8cc70208</i>, <i class=n>0x90befffa</i>, <i class=n>0xa4506ceb</i>, <i class=n>0xbef9a3f7</i>, <i class=n>0xc67178f2</i>]
+<i class=c>/// Base64 text.</i>
+<i class=k>fn</i> <i class=f>base64</i>(data: <i class=t>List</i>[<i class=t>u8</i>]) -&gt; <i class=t>str</i>
+<i class=c>/// The bytes of base64 text.</i>
+<i class=k>fn</i> <i class=f>from_base64</i>(text: <i class=t>str</i>) -&gt; <i class=t>List</i>[<i class=t>u8</i>]!
+<i class=c>/// Two hexadecimal digits for every byte.</i>
+<i class=k>fn</i> <i class=f>hex</i>(data: <i class=t>List</i>[<i class=t>u8</i>]) -&gt; <i class=t>str</i>
+<i class=c>/// The CRC-32 checksum used by zip and PNG.</i>
+<i class=k>fn</i> <i class=f>crc32</i>(data: <i class=t>List</i>[<i class=t>u8</i>]) -&gt; <i class=t>int</i>
+<i class=c>/// The SHA-256 digest.</i>
+<i class=k>fn</i> <i class=f>sha256</i>(data: <i class=t>List</i>[<i class=t>u8</i>]) -&gt; <i class=t>List</i>[<i class=t>u8</i>]
+</code></pre></main></div><footer>
+<p>Vant is free and open source under the MIT licence. This site was written by a Vant program, and the flags, the code colours and the playground run as WebAssembly made by the Vant compiler (59 KB). About 200 lines of JavaScript connect them to the browser.</p>
+<p>Vant is not related to the Vue component library of the same name.</p>
+<nav aria-label="Footer"><a href="guide.html">Guide</a><a href="library.html">Library</a><a href="limitations.html">Limitations</a><a href="https://github.com/lenzebest-max/vant">Source</a></nav>
+</footer>
+</body>
+</html>

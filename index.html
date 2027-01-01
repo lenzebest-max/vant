@@ -1,0 +1,539 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vant, a small and fast programming language</title>
+<meta name="description" content="Vant is a small, fast, memory-safe programming language with one clear way to write each thing. Try it in your browser.">
+<meta property="og:title" content="Vant, a small and fast programming language">
+<meta property="og:description" content="Vant is a small, fast, memory-safe programming language with one clear way to write each thing. Try it in your browser.">
+<meta name="theme-color" content="#dfe9ee">
+<link rel="icon" href="icon.svg">
+<link rel="preload" href="familjen-grotesk.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+<a class="logo" href="index.html" aria-label="Vant home"><svg class="" viewBox="0 0 60 40" aria-hidden="true"><polygon points="0 0 60 0 60 40 0 40" fill="rgb(255 255 255)"/><polygon points="0 0 8 0 60 34.7 60 40 52 40 0 5.3" fill="rgb(226 24 54)"/><polygon points="60 0 52 0 0 34.7 0 40 8 40 60 5.3" fill="rgb(226 24 54)"/></svg><svg class="" viewBox="0 0 60 40" aria-hidden="true"><polygon points="0 0 30 0 30 40 0 40" fill="rgb(255 255 255)"/><polygon points="30 0 60 0 45 20 60 40 30 40" fill="rgb(0 71 187)"/></svg><svg class="" viewBox="0 0 60 40" aria-hidden="true"><polygon points="0 0 60 0 60 40 0 40" fill="rgb(255 255 255)"/><polygon points="0 0 15 0 15 10 0 10" fill="rgb(0 71 187)"/><polygon points="30 0 45 0 45 10 30 10" fill="rgb(0 71 187)"/><polygon points="15 10 30 10 30 20 15 20" fill="rgb(0 71 187)"/><polygon points="45 10 60 10 60 20 45 20" fill="rgb(0 71 187)"/><polygon points="0 20 15 20 15 30 0 30" fill="rgb(0 71 187)"/><polygon points="30 20 45 20 45 30 30 30" fill="rgb(0 71 187)"/><polygon points="15 30 30 30 30 40 15 40" fill="rgb(0 71 187)"/><polygon points="45 30 60 30 60 40 45 40" fill="rgb(0 71 187)"/></svg><svg class="" viewBox="0 0 60 40" aria-hidden="true"><polygon points="0 0 20 0 20 40 0 40" fill="rgb(226 24 54)"/><polygon points="20 0 40 0 40 40 20 40" fill="rgb(255 255 255)"/><polygon points="40 0 60 0 60 40 40 40" fill="rgb(0 71 187)"/></svg><span>Vant</span></a>
+<nav aria-label="Main"><a href="index.html#language">Language</a><a href="index.html#playground">Playground</a><a href="index.html#speed">Speed</a><a href="guide.html">Docs</a><a href="https://github.com/lenzebest-max/vant">GitHub</a></nav>
+</header>
+<main id="main">
+<section class="hero">
+<div class="say">
+<h1>Say exactly what you mean.</h1>
+<p class="lead">Vant is a small, fast programming language for people, and for the AI that writes code with them. There is one clear way to write each thing. Memory is safe without a garbage collector. A complete program fits in 4.5 KB.</p>
+<p class="go"><a class="button" href="#playground">Try it here</a><a class="button plain" href="#get">Get Vant</a></p>
+<form class="word"><label for="word">Hoist your own word</label><input id="word" maxlength="6" value="vant" autocomplete="off" autocapitalize="off" spellcheck="false"></form>
+</div>
+<div class="show"><canvas id="hoist" role="img" aria-label="Signal flags flying in the wind. They spell Vant."></canvas><div class=sample><pre class=code><code><i class=k>fn</i> <i class=f>greet</i>(name: <i class=t>str</i>) -&gt; <i class=t>str</i> {
+    <i class=s>&quot;Ahoy, </i><i class=h>{</i>name<i class=h>}</i><i class=s>!&quot;</i>
+}
+
+<i class=k>fn</i> <i class=f>main</i>() {
+    <i class=k>let</i> crew = [<i class=s>&quot;Nina&quot;</i>, <i class=s>&quot;Bo&quot;</i>, <i class=s>&quot;Sam&quot;</i>]
+    <i class=k>for</i> name <i class=k>in</i> crew {
+        <i class=f>print</i>(<i class=f>greet</i>(name))
+    }
+}
+</code></pre><div class=tools><button class=run type=button>Run</button><button class=edit type=button>Edit</button><span class=took role=status></span></div><pre class=output>Ahoy, Nina!
+Ahoy, Bo!
+Ahoy, Sam!
+</pre></div></div>
+</section>
+<section class="what"><div class="say"><h2 id="language">A flag for each part</h2></div><div class="show"><p>Ships use signal flags because every flag has one meaning and can be read from far away. Vant is built on the same idea. Here is the language, one flag at a time. Each sample is a complete program that you can run and change.</p></div></section>
+<section class=part id="types"><div class=say><h2>Types</h2><p>Every value has a type, and you almost never have to write it down. A missing value is its own type, written <code>int?</code>, so there is no null to forget about. Structs get printing, comparing and copying for free.</p></div><div class=show><div class=flag data-flag="t"><svg class="still" viewBox="0 0 60 40" aria-hidden="true"><polygon points="0 0 20 0 20 40 0 40" fill="rgb(226 24 54)"/><polygon points="20 0 40 0 40 40 20 40" fill="rgb(255 255 255)"/><polygon points="40 0 60 0 60 40 40 40" fill="rgb(0 71 187)"/></svg></div><div class=sample><pre class=code><code><i class=k>struct</i> <i class=t>Ship</i> {
+    name: <i class=t>str</i>
+    length: <i class=t>f64</i>
+    crew: <i class=t>int</i> = <i class=n>12</i>
+}
+
+<i class=k>fn</i> <i class=f>main</i>() {
+    <i class=k>let</i> ship = <i class=t>Ship</i>(<i class=s>&quot;Vasa&quot;</i>, <i class=n>69.0</i>, crew: <i class=n>145</i>)
+    <i class=k>let</i> knots = [<i class=n>9</i>, <i class=n>11</i>, <i class=n>7</i>]
+    <i class=k>let</i> best = knots.<i class=f>max</i>()          <i class=c>// int?</i>
+    <i class=f>print</i>(<i class=s>&quot;</i><i class=h>{</i>ship.name<i class=h>}</i><i class=s> carries </i><i class=h>{</i>ship.crew<i class=h>}</i><i class=s>&quot;</i>)
+    <i class=f>print</i>(<i class=s>&quot;top speed: </i><i class=h>{</i>best ?? <i class=n>0</i><i class=h>}</i><i class=s> knots&quot;</i>)
+    <i class=f>print</i>(ship)
+}
+</code></pre><div class=tools><button class=run type=button>Run</button><button class=edit type=button>Edit</button><span class=took role=status></span></div><pre class=output>Vasa carries 145
+top speed: 11 knots
+Ship(name: &quot;Vasa&quot;, length: 69.0, crew: 145)
+</pre></div></div></section>
+<section class=part id="ownership"><div class=say><h2>Ownership</h2><p>Each value has one owner and is freed the moment that owner is done. Functions borrow what they are given. If a function changes its argument it says <code>mut</code>, and so does the call; if it keeps the argument it says <code>own</code>. There is no garbage collector and no manual freeing.</p></div><div class=show><div class=flag data-flag="o"><svg class="still" viewBox="0 0 60 40" aria-hidden="true"><polygon points="0 0 60 0 60 40" fill="rgb(226 24 54)"/><polygon points="0 0 60 40 0 40" fill="rgb(255 205 0)"/></svg></div><div class=sample><pre class=code><code><i class=k>fn</i> <i class=f>count</i>(words: <i class=t>List</i>[<i class=t>str</i>]) -&gt; <i class=t>int</i> = words.len
+
+<i class=k>fn</i> <i class=f>add</i>(<i class=k>mut</i> words: <i class=t>List</i>[<i class=t>str</i>], word: <i class=t>str</i>) {
+    words.<i class=f>push</i>(word.<i class=f>copy</i>())
+}
+
+<i class=k>fn</i> <i class=f>finish</i>(<i class=k>own</i> words: <i class=t>List</i>[<i class=t>str</i>]) -&gt; <i class=t>str</i> {
+    words.<i class=f>join</i>(<i class=s>&quot; &quot;</i>)
+}
+
+<i class=k>fn</i> <i class=f>main</i>() {
+    <i class=k>var</i> words = [<i class=s>&quot;all&quot;</i>, <i class=s>&quot;hands&quot;</i>]
+    <i class=f>add</i>(<i class=k>mut</i> words, <i class=s>&quot;on deck&quot;</i>)       <i class=c>// may change it</i>
+    <i class=f>print</i>(<i class=f>count</i>(words))             <i class=c>// only reads it</i>
+    <i class=f>print</i>(<i class=f>finish</i>(words))            <i class=c>// takes it</i>
+    <i class=c>// Using `words` here would be a compile error.</i>
+}
+</code></pre><div class=tools><button class=run type=button>Run</button><button class=edit type=button>Edit</button><span class=took role=status></span></div><pre class=output>3
+all hands on deck
+</pre></div></div></section>
+<section class=part id="patterns"><div class=say><h2>Patterns</h2><p>An enum lists every shape a value can take, each with its own data. <code>match</code> takes them apart, and the compiler tells you when a case is missing.</p></div><div class=show><div class=flag data-flag="p"><svg class="still" viewBox="0 0 60 40" aria-hidden="true"><polygon points="0 0 60 0 60 40 0 40" fill="rgb(0 71 187)"/><polygon points="19 12 41 12 41 28 19 28" fill="rgb(255 255 255)"/></svg></div><div class=sample><pre class=code><code><i class=k>enum</i> <i class=t>Shape</i> {
+    <i class=f>circle</i>(radius: <i class=t>f64</i>)
+    <i class=f>rect</i>(width: <i class=t>f64</i>, height: <i class=t>f64</i>)
+    line
+}
+
+<i class=k>impl</i> <i class=t>Shape</i> {
+    <i class=k>fn</i> <i class=f>area</i>(<i class=k>self</i>) -&gt; <i class=t>f64</i> {
+        <i class=k>match</i> <i class=k>self</i> {
+            .<i class=f>circle</i>(r) =&gt; <i class=n>3.14159</i> * r * r
+            .<i class=f>rect</i>(w, h) <i class=k>if</i> w == h =&gt; w * w
+            .<i class=f>rect</i>(w, h) =&gt; w * h
+            .line =&gt; <i class=n>0.0</i>
+        }
+    }
+}
+
+<i class=k>fn</i> <i class=f>main</i>() {
+    <i class=k>let</i> shapes = [<i class=t>Shape</i>.<i class=f>circle</i>(<i class=n>2.0</i>), .<i class=f>rect</i>(<i class=n>3.0</i>, <i class=n>4.0</i>), .line]
+    <i class=k>for</i> shape <i class=k>in</i> shapes {
+        <i class=f>print</i>(<i class=s>&quot;</i><i class=h>{</i>shape<i class=h>}</i><i class=s> covers </i><i class=h>{</i>shape.<i class=f>area</i>():.<i class=n>1</i><i class=h>}</i><i class=s>&quot;</i>)
+    }
+}
+</code></pre><div class=tools><button class=run type=button>Run</button><button class=edit type=button>Edit</button><span class=took role=status></span></div><pre class=output>circle(2.0) covers 12.6
+rect(3.0, 4.0) covers 12.0
+line covers 0.0
+</pre></div></div></section>
+<section class=part id="errors"><div class=say><h2>Errors</h2><p>A function that can fail returns <code>int!</code>. Use <code>?</code> to pass a failure on, <code>??</code> to fall back, or <code>match</code> to handle it. Nothing is thrown behind your back, and an ignored failure is a compile error.</p></div><div class=show><div class=flag data-flag="e"><svg class="still" viewBox="0 0 60 40" aria-hidden="true"><polygon points="0 0 60 0 60 20 0 20" fill="rgb(0 71 187)"/><polygon points="0 20 60 20 60 40 0 40" fill="rgb(226 24 54)"/></svg></div><div class=sample><pre class=code><code><i class=k>fn</i> <i class=f>parse_port</i>(text: <i class=t>str</i>) -&gt; <i class=t>int</i>! {
+    <i class=k>let</i> port = <i class=t>int</i>.<i class=f>parse</i>(text)?
+    <i class=k>if</i> port &lt; <i class=n>1</i> <i class=k>or</i> port &gt; <i class=n>65535</i> {
+        <i class=k>fail</i> <i class=s>&quot;</i><i class=h>{</i>port<i class=h>}</i><i class=s> is not a port&quot;</i>
+    }
+    port
+}
+
+<i class=k>fn</i> <i class=f>main</i>() {
+    <i class=k>for</i> text <i class=k>in</i> [<i class=s>&quot;8080&quot;</i>, <i class=s>&quot;99999&quot;</i>, <i class=s>&quot;http&quot;</i>] {
+        <i class=k>match</i> <i class=f>parse_port</i>(text) {
+            .<i class=f>ok</i>(port) =&gt; <i class=f>print</i>(<i class=s>&quot;port </i><i class=h>{</i>port<i class=h>}</i><i class=s>&quot;</i>)
+            .<i class=f>err</i>(e) =&gt; <i class=f>print</i>(<i class=s>&quot;problem: </i><i class=h>{</i>e<i class=h>}</i><i class=s>&quot;</i>)
+        }
+    }
+    <i class=f>print</i>(<i class=f>parse_port</i>(<i class=s>&quot;x&quot;</i>) ?? <i class=n>80</i>)
+}
+</code></pre><div class=tools><button class=run type=button>Run</button><button class=edit type=button>Edit</button><span class=took role=status></span></div><pre class=output>port 8080
+problem: 99999 is not a port
+problem: `http` is not a number
+80
+</pre></div></div></section>
+<section class=part id="lists-maps-and-text"><div class=say><h2>Lists, maps and text</h2><p>Lists, maps, sets and text are built in and always written the same way. Text is UTF-8, and values go straight into it with <code>{name:&gt;8}</code>.</p></div><div class=show><div class=flag data-flag="l"><svg class="still" viewBox="0 0 60 40" aria-hidden="true"><polygon points="0 0 60 0 60 40 0 40" fill="rgb(255 205 0)"/><polygon points="30 0 60 0 60 20 30 20" fill="rgb(16 24 48)"/><polygon points="0 20 30 20 30 40 0 40" fill="rgb(16 24 48)"/></svg></div><div class=sample><pre class=code><code><i class=k>fn</i> <i class=f>main</i>() {
+    <i class=k>let</i> text = <i class=s>&quot;the sea the sky the ship&quot;</i>
+
+    <i class=k>var</i> counts: <i class=t>Map</i>[<i class=t>str</i>, <i class=t>int</i>] = [:]
+    <i class=k>for</i> word <i class=k>in</i> text.<i class=f>words</i>() { counts[word] += <i class=n>1</i> }
+    <i class=k>for</i> word, n <i class=k>in</i> counts { <i class=f>print</i>(<i class=s>&quot;</i><i class=h>{</i>word:&lt;<i class=n>5</i><i class=h>}</i><i class=s></i><i class=h>{</i><i class=s>&quot;#&quot;</i>.<i class=k>repeat</i>(n)<i class=h>}</i><i class=s>&quot;</i>) }
+
+    <i class=k>let</i> squares = (<i class=n>1</i>..=<i class=n>5</i>).<i class=f>map</i>(|n| n * n)
+    <i class=k>let</i> odd = squares.<i class=f>filter</i>(|n| n % <i class=n>2</i> == <i class=n>1</i>)
+    <i class=f>print</i>(<i class=s>&quot;</i><i class=h>{</i>odd<i class=h>}</i><i class=s> adds up to </i><i class=h>{</i>odd.<i class=f>sum</i>()<i class=h>}</i><i class=s>&quot;</i>)
+}
+</code></pre><div class=tools><button class=run type=button>Run</button><button class=edit type=button>Edit</button><span class=took role=status></span></div><pre class=output>the  ###
+sea  #
+sky  #
+ship #
+[1, 9, 25] adds up to 35
+</pre></div></div></section>
+<section class=part id="generics-and-traits"><div class=say><h2>Generics and traits</h2><p>Write a function once for every type that can do what it needs. Each use is compiled for its exact types, so the result runs as fast as code written by hand.</p></div><div class=show><div class=flag data-flag="g"><svg class="still" viewBox="0 0 60 40" aria-hidden="true"><polygon points="0 0 60 0 60 40 0 40" fill="rgb(255 205 0)"/><polygon points="10 0 20 0 20 40 10 40" fill="rgb(0 71 187)"/><polygon points="30 0 40 0 40 40 30 40" fill="rgb(0 71 187)"/><polygon points="50 0 60 0 60 40 50 40" fill="rgb(0 71 187)"/></svg></div><div class=sample><pre class=code><code><i class=k>trait</i> <i class=t>Scored</i> {
+    <i class=k>fn</i> <i class=f>score</i>(<i class=k>self</i>) -&gt; <i class=t>int</i>
+    <i class=k>fn</i> <i class=f>label</i>(<i class=k>self</i>) -&gt; <i class=t>str</i> = <i class=s>&quot;</i><i class=h>{</i><i class=k>self</i>.<i class=f>score</i>()<i class=h>}</i><i class=s> points&quot;</i>
+}
+
+<i class=k>struct</i> <i class=t>Player</i> { wins: <i class=t>int</i> }
+<i class=k>struct</i> <i class=t>Team</i> { players: <i class=t>List</i>[<i class=t>Player</i>] }
+
+<i class=k>impl</i> <i class=t>Scored</i> <i class=k>for</i> <i class=t>Player</i> {
+    <i class=k>fn</i> <i class=f>score</i>(<i class=k>self</i>) -&gt; <i class=t>int</i> = <i class=k>self</i>.wins * <i class=n>3</i>
+}
+<i class=k>impl</i> <i class=t>Scored</i> <i class=k>for</i> <i class=t>Team</i> {
+    <i class=k>fn</i> <i class=f>score</i>(<i class=k>self</i>) -&gt; <i class=t>int</i> = <i class=k>self</i>.players.<i class=f>map</i>(|p| p.<i class=f>score</i>()).<i class=f>sum</i>()
+}
+
+<i class=k>fn</i> best[<i class=t>T</i>: <i class=t>Scored</i>](items: <i class=t>List</i>[<i class=t>T</i>]) -&gt; <i class=t>str</i> {
+    <i class=k>var</i> top = <i class=n>0</i>
+    <i class=k>for</i> i, item <i class=k>in</i> items {
+        <i class=k>if</i> item.<i class=f>score</i>() &gt; items[top].<i class=f>score</i>() { top = i }
+    }
+    items[top].<i class=f>label</i>()
+}
+
+<i class=k>fn</i> <i class=f>main</i>() {
+    <i class=f>print</i>(<i class=f>best</i>([<i class=t>Player</i>(<i class=n>2</i>), <i class=t>Player</i>(<i class=n>5</i>), <i class=t>Player</i>(<i class=n>1</i>)]))
+    <i class=f>print</i>(<i class=f>best</i>([<i class=t>Team</i>([<i class=t>Player</i>(<i class=n>1</i>), <i class=t>Player</i>(<i class=n>1</i>)])]))
+}
+</code></pre><div class=tools><button class=run type=button>Run</button><button class=edit type=button>Edit</button><span class=took role=status></span></div><pre class=output>15 points
+6 points
+</pre></div></div></section>
+<section class=part id="functions-as-values"><div class=say><h2>Functions as values</h2><p>Pass small functions to sort, filter or repeat things. They can use the variables around them, and the compiler checks that nothing changes while something else is looking at it.</p></div><div class=show><div class=flag data-flag="f"><svg class="still" viewBox="0 0 60 40" aria-hidden="true"><polygon points="0 0 60 0 60 40 0 40" fill="rgb(255 255 255)"/><polygon points="30 0 60 20 30 40 0 20" fill="rgb(226 24 54)"/></svg></div><div class=sample><pre class=code><code><i class=k>fn</i> <i class=f>apply</i>(times: <i class=t>int</i>, f: <i class=k>fn</i>(<i class=t>int</i>)) {
+    <i class=k>for</i> i <i class=k>in</i> <i class=n>0</i>..times { <i class=f>f</i>(i) }
+}
+
+<i class=k>fn</i> <i class=f>main</i>() {
+    <i class=k>let</i> scale = <i class=n>10</i>
+    <i class=k>let</i> grow = |x: <i class=t>int</i>| x * scale
+
+    <i class=k>var</i> total = <i class=n>0</i>
+    <i class=f>apply</i>(<i class=n>4</i>, |i| { total += <i class=f>grow</i>(i) })
+    <i class=f>print</i>(total)
+
+    <i class=k>var</i> names = [<i class=s>&quot;Nina&quot;</i>, <i class=s>&quot;Bo&quot;</i>, <i class=s>&quot;Alexander&quot;</i>]
+    names.<i class=f>sort_by</i>(|a, b| a.len &lt; b.len)
+    <i class=f>print</i>(names)
+}
+</code></pre><div class=tools><button class=run type=button>Run</button><button class=edit type=button>Edit</button><span class=took role=status></span></div><pre class=output>60
+[&quot;Bo&quot;, &quot;Nina&quot;, &quot;Alexander&quot;]
+</pre></div></div></section>
+<section class=part id="contracts-and-tests"><div class=say><h2>Contracts and tests</h2><p>State what a function expects and promises next to its name. Tests live in the same file and run with <code>vant test</code>. This sample breaks its own promise on purpose, and the message says where and with which values.</p></div><div class=show><div class=flag data-flag="c"><svg class="still" viewBox="0 0 60 40" aria-hidden="true"><polygon points="0 0 60 0 60 40 0 40" fill="rgb(0 71 187)"/><polygon points="0 8 60 8 60 32 0 32" fill="rgb(255 255 255)"/><polygon points="0 16 60 16 60 24 0 24" fill="rgb(226 24 54)"/></svg></div><div class=sample><pre class=code><code><i class=k>fn</i> <i class=f>share</i>(total: <i class=t>int</i>, people: <i class=t>int</i>) -&gt; <i class=t>int</i>
+    <i class=k>requires</i> people &gt; <i class=n>0</i>
+    <i class=k>ensures</i> result * people &lt;= total
+{
+    total / people
+}
+
+<i class=k>test</i> <i class=s>&quot;shares are rounded down&quot;</i> {
+    <i class=k>assert</i> <i class=f>share</i>(<i class=n>10</i>, <i class=n>3</i>) == <i class=n>3</i>
+    <i class=k>assert</i> <i class=f>share</i>(<i class=n>0</i>, <i class=n>4</i>) == <i class=n>0</i>
+}
+
+<i class=k>fn</i> <i class=f>main</i>() {
+    <i class=f>print</i>(<i class=f>share</i>(<i class=n>10</i>, <i class=n>3</i>))
+    <i class=f>print</i>(<i class=f>share</i>(<i class=n>10</i>, <i class=n>0</i>))     <i class=c>// stops here and says why</i>
+}
+</code></pre><div class=tools><button class=run type=button>Run</button><button class=edit type=button>Edit</button><span class=took role=status></span></div><pre class=output>3
+panic at main.vant:2:14: requires failed: people &gt; 0
+  left:  0
+  right: 0
+</pre></div></div></section>
+<section class=part id="work-on-every-core"><div class=say><h2>Work on every core</h2><p>Spread work over all processor cores with one call. The functions you pass may read shared data but not change it, so two threads can never write to the same place. In this page the work runs on one thread; in a native program it uses all of them.</p></div><div class=show><div class=flag data-flag="w"><svg class="still" viewBox="0 0 60 40" aria-hidden="true"><polygon points="0 0 60 0 60 40 0 40" fill="rgb(0 71 187)"/><polygon points="10 8 50 8 50 32 10 32" fill="rgb(255 255 255)"/><polygon points="20 15 40 15 40 25 20 25" fill="rgb(226 24 54)"/></svg></div><div class=sample><pre class=code><code><i class=k>import</i> std.thread
+
+<i class=k>fn</i> <i class=f>is_prime</i>(n: <i class=t>int</i>) -&gt; <i class=t>bool</i> {
+    <i class=k>var</i> d = <i class=n>2</i>
+    <i class=k>while</i> d * d &lt;= n {
+        <i class=k>if</i> n % d == <i class=n>0</i> { <i class=k>return</i> <i class=k>false</i> }
+        d += <i class=n>1</i>
+    }
+    n &gt; <i class=n>1</i>
+}
+
+<i class=k>fn</i> <i class=f>main</i>() {
+    <i class=k>let</i> found = thread.<i class=f>map</i>((<i class=n>0</i>..<i class=n>20000</i>), |n| <i class=f>is_prime</i>(n))
+    <i class=f>print</i>(found.<i class=f>filter</i>(|yes| yes).len)
+}
+</code></pre><div class=tools><button class=run type=button>Run</button><button class=edit type=button>Edit</button><span class=took role=status></span></div><pre class=output>2262
+</pre></div></div></section>
+<section class=part id="unsafe-in-small-boxes"><div class=say><h2>Unsafe, in small boxes</h2><p>Call Windows or C functions directly, without a wrapper library. Anything the compiler cannot check has to sit inside <code>unsafe</code>, so it is easy to find and review. This one needs a native program.</p></div><div class=show><div class=flag data-flag="u"><svg class="still" viewBox="0 0 60 40" aria-hidden="true"><polygon points="0 0 60 0 60 40 0 40" fill="rgb(255 255 255)"/><polygon points="0 0 30 0 30 20 0 20" fill="rgb(226 24 54)"/><polygon points="30 20 60 20 60 40 30 40" fill="rgb(226 24 54)"/></svg></div><div class=sample><pre class=code><code><i class=k>extern</i> <i class=s>&quot;kernel32.dll&quot;</i> {
+    <i class=k>fn</i> <i class=t>GetTickCount64</i>() -&gt; <i class=t>int</i>
+}
+
+<i class=c>/// The unsafe part stays inside; callers see a normal function.</i>
+<i class=k>fn</i> <i class=f>uptime_hours</i>() -&gt; <i class=t>f64</i> {
+    <i class=k>let</i> ms = <i class=k>unsafe</i> { <i class=t>GetTickCount64</i>() }
+    ms <i class=k>as</i> <i class=t>f64</i> / <i class=n>3600000.0</i>
+}
+
+<i class=k>fn</i> <i class=f>main</i>() {
+    <i class=f>print</i>(<i class=f>uptime_hours</i>() &gt; <i class=n>0.0</i>)
+}
+</code></pre><pre class=output>true
+</pre></div></div></section>
+<section class="play" id="playground"><div class="inner">
+<div class="intro"><h2>Playground</h2><p>This is the real compiler, running inside the page. Nothing is sent anywhere. Change the program and run it again, or break it and see what the compiler suggests.</p></div>
+<div class="bar-tools"><button class="run" type="button">Run</button><button class="format" type="button">Format</button><label>Example <select><option value="// Conway's Game of Life on a small wrapping sea.
+struct World {
+    width: int
+    height: int
+    cells: List[bool]
+}
+
+impl World {
+    fn at(self, x: int, y: int) -&gt; bool {
+        self.cells[y.modulo(self.height) * self.width + x.modulo(self.width)]
+    }
+    fn neighbours(self, x: int, y: int) -&gt; int {
+        var n = 0
+        for dy in -1..=1 {
+            for dx in -1..=1 {
+                if (dx != 0 or dy != 0) and self.at(x + dx, y + dy) { n += 1 }
+            }
+        }
+        n
+    }
+    fn next(self) -&gt; World {
+        var cells: List[bool] = []
+        for y in 0..self.height {
+            for x in 0..self.width {
+                let n = self.neighbours(x, y)
+                cells.push(n == 3 or n == 2 and self.at(x, y))
+            }
+        }
+        World(self.width, self.height, cells)
+    }
+    fn show(self) -&gt; str {
+        var out = &quot;&quot;
+        for i, alive in self.cells {
+            out.append(if alive { &quot;O &quot; } else { &quot;. &quot; })
+            if i % self.width == self.width - 1 { out.append(&quot;\n&quot;) }
+        }
+        out
+    }
+}
+
+fn main() {
+    var world = World(12, 7, [false repeat 84])
+    for (x, y) in [(1, 0), (2, 1), (0, 2), (1, 2), (2, 2)] {
+        world.cells[y * 12 + x] = true
+    }
+    for step in 0..3 {
+        print(&quot;step {step * 4}&quot;)
+        print(world)
+        for _ in 0..4 { world = world.next() }
+    }
+}
+">Game of life</option><option value="fn escape(cr: f64, ci: f64) -&gt; int {
+    var (r, i) = (0.0, 0.0)
+    for n in 0..80 {
+        if r * r + i * i &gt; 4.0 { return n }
+        (r, i) = (r * r - i * i + cr, 2.0 * r * i + ci)
+    }
+    80
+}
+
+fn main() {
+    let shades = &quot; .:-=+*#%@&quot;
+    for y in 0..24 {
+        for x in 0..68 {
+            let n = escape(x as f64 / 22.0 - 2.2, y as f64 / 10.0 - 1.2)
+            write(&quot;{shades[n * 9 / 80] as char}&quot;)
+        }
+        print(&quot;&quot;)
+    }
+}
+">Mandelbrot in letters</option><option value="const MORSE: List[str] = [
+    &quot;.-&quot;, &quot;-...&quot;, &quot;-.-.&quot;, &quot;-..&quot;, &quot;.&quot;, &quot;..-.&quot;, &quot;--.&quot;, &quot;....&quot;, &quot;..&quot;, &quot;.---&quot;, &quot;-.-&quot;, &quot;.-..&quot;, &quot;--&quot;,
+    &quot;-.&quot;, &quot;---&quot;, &quot;.--.&quot;, &quot;--.-&quot;, &quot;.-.&quot;, &quot;...&quot;, &quot;-&quot;, &quot;..-&quot;, &quot;...-&quot;, &quot;.--&quot;, &quot;-..-&quot;, &quot;-.--&quot;, &quot;--..&quot;,
+]
+
+fn signal(text: str) -&gt; str {
+    var out: List[str] = []
+    for c in text.lower() {
+        if c &gt;= 'a' and c &lt;= 'z' { out.push(MORSE[c as int - 'a' as int].copy()) }
+        else if c == ' ' { out.push(&quot;/&quot;) }
+    }
+    out.join(&quot; &quot;)
+}
+
+fn read(code: str) -&gt; str {
+    var out = &quot;&quot;
+    for part in code.split(&quot; &quot;) {
+        if part == &quot;/&quot; { out.append(&quot; &quot;) }
+        for i, m in MORSE { if m == part { out.append_char(('a' as int + i) as char) } }
+    }
+    out
+}
+
+fn main() {
+    let sent = signal(&quot;all hands on deck&quot;)
+    print(sent)
+    print(read(sent))
+}
+">Morse code</option><option value="import std.json
+
+fn main() -&gt; ()! {
+    let text = r#&quot;{&quot;ship&quot;: &quot;Vasa&quot;, &quot;year&quot;: 1628, &quot;masts&quot;: [&quot;fore&quot;, &quot;main&quot;, &quot;mizzen&quot;]}&quot;#
+    let data = json.parse(text)?
+
+    print(&quot;{data.get(&quot;ship&quot;).as_text()!} sailed in {data.get(&quot;year&quot;).as_int()!}&quot;)
+    for i, mast in data.get(&quot;masts&quot;).items() { print(&quot;{i + 1}. {mast}&quot;) }
+
+    print(data.pretty())
+}
+">Reading JSON</option><option value="// This program has three mistakes. Run it and read what the compiler says.
+fn greet(name: str) -&gt; str = &quot;Ahoy, {name}!&quot;
+
+fn main() {
+    let crew = [&quot;Nina&quot;, &quot;Bo&quot;]
+    crew.push(&quot;Alexander&quot;)
+    print(greet(crew))
+    print(crew.lenght)
+}
+">Three mistakes</option></select></label><span class="took" role="status"></span></div>
+<div class="desk"><div class="editor"><pre aria-hidden="true"><code><i class=c>// Conway's Game of Life on a small wrapping sea.</i>
+<i class=k>struct</i> <i class=t>World</i> {
+    width: <i class=t>int</i>
+    height: <i class=t>int</i>
+    cells: <i class=t>List</i>[<i class=t>bool</i>]
+}
+
+<i class=k>impl</i> <i class=t>World</i> {
+    <i class=k>fn</i> <i class=f>at</i>(<i class=k>self</i>, x: <i class=t>int</i>, y: <i class=t>int</i>) -&gt; <i class=t>bool</i> {
+        <i class=k>self</i>.cells[y.<i class=f>modulo</i>(<i class=k>self</i>.height) * <i class=k>self</i>.width + x.<i class=f>modulo</i>(<i class=k>self</i>.width)]
+    }
+    <i class=k>fn</i> <i class=f>neighbours</i>(<i class=k>self</i>, x: <i class=t>int</i>, y: <i class=t>int</i>) -&gt; <i class=t>int</i> {
+        <i class=k>var</i> n = <i class=n>0</i>
+        <i class=k>for</i> dy <i class=k>in</i> -<i class=n>1</i>..=<i class=n>1</i> {
+            <i class=k>for</i> dx <i class=k>in</i> -<i class=n>1</i>..=<i class=n>1</i> {
+                <i class=k>if</i> (dx != <i class=n>0</i> <i class=k>or</i> dy != <i class=n>0</i>) <i class=k>and</i> <i class=k>self</i>.<i class=f>at</i>(x + dx, y + dy) { n += <i class=n>1</i> }
+            }
+        }
+        n
+    }
+    <i class=k>fn</i> <i class=f>next</i>(<i class=k>self</i>) -&gt; <i class=t>World</i> {
+        <i class=k>var</i> cells: <i class=t>List</i>[<i class=t>bool</i>] = []
+        <i class=k>for</i> y <i class=k>in</i> <i class=n>0</i>..<i class=k>self</i>.height {
+            <i class=k>for</i> x <i class=k>in</i> <i class=n>0</i>..<i class=k>self</i>.width {
+                <i class=k>let</i> n = <i class=k>self</i>.<i class=f>neighbours</i>(x, y)
+                cells.<i class=f>push</i>(n == <i class=n>3</i> <i class=k>or</i> n == <i class=n>2</i> <i class=k>and</i> <i class=k>self</i>.<i class=f>at</i>(x, y))
+            }
+        }
+        <i class=t>World</i>(<i class=k>self</i>.width, <i class=k>self</i>.height, cells)
+    }
+    <i class=k>fn</i> <i class=f>show</i>(<i class=k>self</i>) -&gt; <i class=t>str</i> {
+        <i class=k>var</i> out = <i class=s>&quot;&quot;</i>
+        <i class=k>for</i> i, alive <i class=k>in</i> <i class=k>self</i>.cells {
+            out.<i class=f>append</i>(<i class=k>if</i> alive { <i class=s>&quot;O &quot;</i> } <i class=k>else</i> { <i class=s>&quot;. &quot;</i> })
+            <i class=k>if</i> i % <i class=k>self</i>.width == <i class=k>self</i>.width - <i class=n>1</i> { out.<i class=f>append</i>(<i class=s>&quot;\n&quot;</i>) }
+        }
+        out
+    }
+}
+
+<i class=k>fn</i> <i class=f>main</i>() {
+    <i class=k>var</i> world = <i class=t>World</i>(<i class=n>12</i>, <i class=n>7</i>, [<i class=k>false</i> <i class=k>repeat</i> <i class=n>84</i>])
+    <i class=k>for</i> (x, y) <i class=k>in</i> [(<i class=n>1</i>, <i class=n>0</i>), (<i class=n>2</i>, <i class=n>1</i>), (<i class=n>0</i>, <i class=n>2</i>), (<i class=n>1</i>, <i class=n>2</i>), (<i class=n>2</i>, <i class=n>2</i>)] {
+        world.cells[y * <i class=n>12</i> + x] = <i class=k>true</i>
+    }
+    <i class=k>for</i> step <i class=k>in</i> <i class=n>0</i>..<i class=n>3</i> {
+        <i class=f>print</i>(<i class=s>&quot;step </i><i class=h>{</i>step * <i class=n>4</i><i class=h>}</i><i class=s>&quot;</i>)
+        <i class=f>print</i>(world)
+        <i class=k>for</i> _ <i class=k>in</i> <i class=n>0</i>..<i class=n>4</i> { world = world.<i class=f>next</i>() }
+    }
+}
+</code></pre><textarea aria-label="Vant program" spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off">// Conway's Game of Life on a small wrapping sea.
+struct World {
+    width: int
+    height: int
+    cells: List[bool]
+}
+
+impl World {
+    fn at(self, x: int, y: int) -&gt; bool {
+        self.cells[y.modulo(self.height) * self.width + x.modulo(self.width)]
+    }
+    fn neighbours(self, x: int, y: int) -&gt; int {
+        var n = 0
+        for dy in -1..=1 {
+            for dx in -1..=1 {
+                if (dx != 0 or dy != 0) and self.at(x + dx, y + dy) { n += 1 }
+            }
+        }
+        n
+    }
+    fn next(self) -&gt; World {
+        var cells: List[bool] = []
+        for y in 0..self.height {
+            for x in 0..self.width {
+                let n = self.neighbours(x, y)
+                cells.push(n == 3 or n == 2 and self.at(x, y))
+            }
+        }
+        World(self.width, self.height, cells)
+    }
+    fn show(self) -&gt; str {
+        var out = &quot;&quot;
+        for i, alive in self.cells {
+            out.append(if alive { &quot;O &quot; } else { &quot;. &quot; })
+            if i % self.width == self.width - 1 { out.append(&quot;\n&quot;) }
+        }
+        out
+    }
+}
+
+fn main() {
+    var world = World(12, 7, [false repeat 84])
+    for (x, y) in [(1, 0), (2, 1), (0, 2), (1, 2), (2, 2)] {
+        world.cells[y * 12 + x] = true
+    }
+    for step in 0..3 {
+        print(&quot;step {step * 4}&quot;)
+        print(world)
+        for _ in 0..4 { world = world.next() }
+    }
+}
+</textarea></div><pre class="output" tabindex="0" aria-label="Output">Press Run, or Ctrl and Enter.</pre></div>
+</div></section>
+<section class="part wide" id="speed"><div class="say"><h2>Speed</h2>
+<p>The same programs in Vant, Rust and C, with the same algorithms and the same processor settings. Shorter bars are better. Each group has its own scale.</p>
+<p>On most programs the three are close. Vant wins the tree benchmark by far, because it brings its own memory allocator and the others use the one in Windows. Leave that one out, and Vant takes 1.02 times as long as Rust on average.</p>
+<p>Rust sorts faster. Vant also needs more memory for the word count.</p>
+<p class="small">AMD Ryzen 5 7500X3D 6-Core Processor, Windows 11 Home 10.0.26300. rustc 1.99.0 (b940084d7 2026-09-28), gcc (MinGW-W64 x86_64-ucrt-posix-seh, built by Brecht Sanders, r1) 16.2.0. Middle of 11 runs on 2027-01-01. Limited to 4 threads at below-normal priority while the computer was in use. <a href="benchmarks.html">How this was measured</a>.</p></div>
+<div class="show"><div class=flag data-flag="s"><svg class="still" viewBox="0 0 60 40" aria-hidden="true"><polygon points="0 0 60 0 60 40 0 40" fill="rgb(255 255 255)"/><polygon points="17 11 43 11 43 29 17 29" fill="rgb(0 71 187)"/></svg></div><div class="key" aria-hidden="true"><span class="dot vant"></span>Vant <span class="dot rust"></span>Rust <span class="dot c"></span>C</div><div class=chart><div class=group><h4>Binary trees</h4><p>millions of small allocations</p><div class=row><span class=who>Vant</span><span class=track><span class="bar vant" style="width:23.2%"></span><span class=value>459 ms</span></span></div><div class=row><span class=who>Rust</span><span class=track><span class="bar rust" style="width:100.0%"></span><span class=value>1,978 ms</span></span></div><div class=row><span class=who>C</span><span class=track><span class="bar c" style="width:93.7%"></span><span class=value>1,853 ms</span></span></div></div><div class=group><h4>N-body</h4><p>floating point, planets in orbit</p><div class=row><span class=who>Vant</span><span class=track><span class="bar vant" style="width:82.2%"></span><span class=value>201 ms</span></span></div><div class=row><span class=who>Rust</span><span class=track><span class="bar rust" style="width:80.9%"></span><span class=value>198 ms</span></span></div><div class=row><span class=who>C</span><span class=track><span class="bar c" style="width:100.0%"></span><span class=value>245 ms</span></span></div></div><div class=group><h4>Matrix product</h4><p>700 by 700 numbers</p><div class=row><span class=who>Vant</span><span class=track><span class="bar vant" style="width:99.7%"></span><span class=value>63 ms</span></span></div><div class=row><span class=who>Rust</span><span class=track><span class="bar rust" style="width:100.0%"></span><span class=value>63 ms</span></span></div><div class=row><span class=who>C</span><span class=track><span class="bar c" style="width:94.5%"></span><span class=value>60 ms</span></span></div></div><div class=group><h4>Spectral norm</h4><p>division and nested loops</p><div class=row><span class=who>Vant</span><span class=track><span class="bar vant" style="width:99.8%"></span><span class=value>175 ms</span></span></div><div class=row><span class=who>Rust</span><span class=track><span class="bar rust" style="width:92.5%"></span><span class=value>163 ms</span></span></div><div class=row><span class=who>C</span><span class=track><span class="bar c" style="width:100.0%"></span><span class=value>176 ms</span></span></div></div><div class=group><h4>Mandelbrot</h4><p>a tight loop over complex numbers</p><div class=row><span class=who>Vant</span><span class=track><span class="bar vant" style="width:95.9%"></span><span class=value>184 ms</span></span></div><div class=row><span class=who>Rust</span><span class=track><span class="bar rust" style="width:96.2%"></span><span class=value>184 ms</span></span></div><div class=row><span class=who>C</span><span class=track><span class="bar c" style="width:100.0%"></span><span class=value>192 ms</span></span></div></div><div class=group><h4>Fannkuch</h4><p>shuffling small lists</p><div class=row><span class=who>Vant</span><span class=track><span class="bar vant" style="width:84.2%"></span><span class=value>109 ms</span></span></div><div class=row><span class=who>Rust</span><span class=track><span class="bar rust" style="width:95.3%"></span><span class=value>123 ms</span></span></div><div class=row><span class=who>C</span><span class=track><span class="bar c" style="width:100.0%"></span><span class=value>129 ms</span></span></div></div><div class=group><h4>Word count</h4><p>text and a hash map, 3 million words</p><div class=row><span class=who>Vant</span><span class=track><span class="bar vant" style="width:100.0%"></span><span class=value>180 ms</span></span></div><div class=row><span class=who>Rust</span><span class=track><span class="bar rust" style="width:99.9%"></span><span class=value>180 ms</span></span></div></div><div class=group><h4>Sorting</h4><p>5 million whole numbers</p><div class=row><span class=who>Vant</span><span class=track><span class="bar vant" style="width:22.1%"></span><span class=value>131 ms</span></span></div><div class=row><span class=who>Rust</span><span class=track><span class="bar rust" style="width:18.0%"></span><span class=value>107 ms</span></span></div><div class=row><span class=who>C</span><span class=track><span class="bar c" style="width:100.0%"></span><span class=value>593 ms</span></span></div></div></div><details class=numbers><summary>All numbers as a table</summary><div class=scroll><table><thead><tr><th>Program</th><th>Language</th><th>Time</th><th>Fastest</th><th>Peak memory</th><th>Program size</th><th>Optimized build</th><th>Quick build</th></tr></thead><tbody><tr><td>Binary trees</td><td>Vant</td><td>459.1 ms</td><td>447.3 ms</td><td>24.9 MB</td><td>11.0 KB</td><td>156 ms</td><td>22 ms</td></tr><tr><td>Binary trees</td><td>Rust</td><td>1978.2 ms</td><td>1956.6 ms</td><td>40.8 MB</td><td>253.5 KB</td><td>2095 ms</td><td>234 ms</td></tr><tr><td>Binary trees</td><td>C</td><td>1853.2 ms</td><td>1843.5 ms</td><td>40.7 MB</td><td>26.0 KB</td><td>412 ms</td><td>172 ms</td></tr><tr><td>N-body</td><td>Vant</td><td>201.3 ms</td><td>200.6 ms</td><td>8.9 MB</td><td>27.0 KB</td><td>376 ms</td><td>28 ms</td></tr><tr><td>N-body</td><td>Rust</td><td>198.0 ms</td><td>197.3 ms</td><td>9.1 MB</td><td>277.5 KB</td><td>2310 ms</td><td>246 ms</td></tr><tr><td>N-body</td><td>C</td><td>244.7 ms</td><td>243.5 ms</td><td>9.1 MB</td><td>22.0 KB</td><td>366 ms</td><td>168 ms</td></tr><tr><td>Matrix product</td><td>Vant</td><td>63.0 ms</td><td>62.4 ms</td><td>19.3 MB</td><td>24.0 KB</td><td>392 ms</td><td>26 ms</td></tr><tr><td>Matrix product</td><td>Rust</td><td>63.2 ms</td><td>62.0 ms</td><td>19.4 MB</td><td>273.0 KB</td><td>2271 ms</td><td>234 ms</td></tr><tr><td>Matrix product</td><td>C</td><td>59.7 ms</td><td>59.2 ms</td><td>20.3 MB</td><td>20.5 KB</td><td>320 ms</td><td>166 ms</td></tr><tr><td>Spectral norm</td><td>Vant</td><td>175.3 ms</td><td>173.7 ms</td><td>8.9 MB</td><td>23.5 KB</td><td>390 ms</td><td>25 ms</td></tr><tr><td>Spectral norm</td><td>Rust</td><td>162.5 ms</td><td>161.2 ms</td><td>9.1 MB</td><td>273.5 KB</td><td>2307 ms</td><td>240 ms</td></tr><tr><td>Spectral norm</td><td>C</td><td>175.7 ms</td><td>175.4 ms</td><td>9.1 MB</td><td>20.5 KB</td><td>340 ms</td><td>172 ms</td></tr><tr><td>Mandelbrot</td><td>Vant</td><td>184.0 ms</td><td>183.6 ms</td><td>8.8 MB</td><td>7.5 KB</td><td>126 ms</td><td>22 ms</td></tr><tr><td>Mandelbrot</td><td>Rust</td><td>184.5 ms</td><td>183.7 ms</td><td>9.1 MB</td><td>252.5 KB</td><td>2068 ms</td><td>219 ms</td></tr><tr><td>Mandelbrot</td><td>C</td><td>191.8 ms</td><td>190.4 ms</td><td>9.0 MB</td><td>20.0 KB</td><td>304 ms</td><td>167 ms</td></tr><tr><td>Fannkuch</td><td>Vant</td><td>108.5 ms</td><td>107.9 ms</td><td>8.8 MB</td><td>10.5 KB</td><td>159 ms</td><td>24 ms</td></tr><tr><td>Fannkuch</td><td>Rust</td><td>122.8 ms</td><td>121.9 ms</td><td>9.0 MB</td><td>254.0 KB</td><td>2460 ms</td><td>283 ms</td></tr><tr><td>Fannkuch</td><td>C</td><td>128.9 ms</td><td>127.3 ms</td><td>9.0 MB</td><td>21.0 KB</td><td>320 ms</td><td>201 ms</td></tr><tr><td>Word count</td><td>Vant</td><td>180.5 ms</td><td>178.0 ms</td><td>157.0 MB</td><td>15.0 KB</td><td>257 ms</td><td>24 ms</td></tr><tr><td>Word count</td><td>Rust</td><td>180.3 ms</td><td>179.3 ms</td><td>41.3 MB</td><td>268.5 KB</td><td>2387 ms</td><td>292 ms</td></tr><tr><td>Sorting</td><td>Vant</td><td>131.1 ms</td><td>130.3 ms</td><td>73.1 MB</td><td>10.5 KB</td><td>154 ms</td><td>23 ms</td></tr><tr><td>Sorting</td><td>Rust</td><td>106.8 ms</td><td>105.8 ms</td><td>73.2 MB</td><td>256.5 KB</td><td>2168 ms</td><td>252 ms</td></tr><tr><td>Sorting</td><td>C</td><td>593.2 ms</td><td>589.7 ms</td><td>47.2 MB</td><td>20.5 KB</td><td>322 ms</td><td>171 ms</td></tr></tbody></table></div></details></div></section>
+<section class="part" id="size"><div class="say"><h2>Build and ship</h2><p>The compiler writes the finished program itself, without a separate linker. That keeps the wait short and the result small.</p></div>
+<div class="show"><div class=flag data-flag="b"><svg class="still" viewBox="0 0 60 40" aria-hidden="true"><polygon points="0 0 60 0 45 20 60 40 0 40" fill="rgb(226 24 54)"/></svg></div><div class="scroll"><table class="facts"><thead><tr><th></th><th>Vant</th><th>Rust</th><th>C</th></tr></thead><tbody>
+<tr><th>Quick build while you work</th><td>24 ms</td><td>246 ms</td><td>171 ms</td></tr>
+<tr><th>Optimized build</th><td>257 ms</td><td>2,307 ms</td><td>322 ms</td></tr>
+<tr><th>Hello world, file size</th><td>4.5 KB</td><td>252 KB</td><td>19.5 KB</td></tr>
+</tbody></table></div><p class="small">Middle value over the programs above. C here is GCC with its usual runtime.</p></div></section>
+<section class="part" id="agents"><div class="say"><h2>Made for AI agents too</h2><p>An agent does not have to read your whole project. It can ask the compiler for an outline, for one function with everything it uses, or for the tests that a change affects. Errors come as data with the exact edit that fixes them.</p><p>Point your agent at <code>vant mcp</code> and give it the <a href="vant-agent-guide.html">agent guide</a>.</p></div>
+<div class="show"><div class=flag data-flag="a"><svg class="still" viewBox="0 0 60 40" aria-hidden="true"><polygon points="0 0 30 0 30 40 0 40" fill="rgb(255 255 255)"/><polygon points="30 0 60 0 45 20 60 40 30 40" fill="rgb(0 71 187)"/></svg></div><div class="sample"><pre class="code"><code>$ vant ai context best
+// generics.vant:16:1
+fn best[T: Scored](items: List[T]) -&gt; str {
+    var top = 0
+    for i, item in items {
+        if item.score() &gt; items[top].score() { top = i }
+    }
+    items[top].label()
+}
+// uses
+Player.label: fn label(self) -&gt; str
+Player.score: fn score(self) -&gt; int
+Team.label: fn label(self) -&gt; str
+Team.score: fn score(self) -&gt; int
+$ vant ai impact Player.score
+affected functions: Player.label, Team.label, Team.score, best, main
+tests to run: none
+
+$ vant check --json
+{&quot;code&quot;:&quot;E0303&quot;,&quot;severity&quot;:&quot;error&quot;,
+ &quot;message&quot;:&quot;`crew` cannot be changed&quot;,
+ &quot;file&quot;:&quot;play-error.vant&quot;,&quot;line&quot;:6,&quot;column&quot;:5,&quot;end_line&quot;:6,&quot;end_column&quot;:9,
+ &quot;fix&quot;:{&quot;title&quot;:&quot;declare `var crew`&quot;,
+         &quot;edits&quot;:[{&quot;line&quot;:5,&quot;column&quot;:5,&quot;end_line&quot;:5,&quot;end_column&quot;:8,&quot;start&quot;:138,&quot;end&quot;:141,&quot;text&quot;:&quot;var&quot;}]}}
+</code></pre></div></div></section>
+<section class="part" id="tools"><div class="say"><h2>One kit</h2><p>Everything is in a single program: builds, tests, packages, formatting, documentation, a profiler, a memory report and an editor server.</p></div>
+<div class="show"><div class=flag data-flag="k"><svg class="still" viewBox="0 0 60 40" aria-hidden="true"><polygon points="0 0 30 0 30 40 0 40" fill="rgb(255 205 0)"/><polygon points="30 0 60 0 60 40 30 40" fill="rgb(0 71 187)"/></svg></div><dl class="kit">
+<dt>vant run</dt><dd>build and start a program</dd><dt>vant test</dt><dd>run tests, also after one crashes</dd><dt>vant fix</dt><dd>apply the fixes the compiler suggests</dd><dt>vant fmt</dt><dd>one layout for all code</dd><dt>vant profile</dt><dd>find the slow functions</dd><dt>vant memory</dt><dd>count every allocation</dd><dt>vant inspect</dt><dd>see what makes a program big</dd><dt>vant add</dt><dd>use a package from a folder or from Git</dd><dt>vant doc</dt><dd>read the library without a browser</dd>
+</dl></div></section>
+<section class="part" id="status"><div class="say"><h2>How far along it is</h2><p>Version 0.1 is young. It is good for command-line tools, experiments and learning. Do not build your company on it yet.</p><p>The <a href="limitations.html">full list of limits</a> is kept up to date.</p></div>
+<div class="show"><div class=flag data-flag="h"><svg class="still" viewBox="0 0 60 40" aria-hidden="true"><polygon points="0 0 30 0 30 40 0 40" fill="rgb(255 255 255)"/><polygon points="30 0 60 0 60 40 30 40" fill="rgb(226 24 54)"/></svg></div><div class="scroll"><table class="facts left"><tbody>
+<tr><th>Works today</th><td>Everything on this page, on Windows x64. WebAssembly output. The standard library for files, JSON, time, threads, HTTP, processes, regular expressions and checksums.</td></tr>
+<tr><th>Not there yet</th><td>Async functions, channels, trait objects, computing at compile time, source-level debugging, a macOS version, and a Linux library.</td></tr>
+<tr><th>Planned</th><td>A compiler written in Vant, and Phantom, a small browser engine for agents written in Vant.</td></tr>
+</tbody></table></div></div></section>
+<section class="part last" id="get"><div class="say"><h2>Download</h2><p>Vant runs on 64-bit Windows. Unpack the download and put <code>vant.exe</code> on your path. Or build it from source with Rust.</p><p>Fast builds work right away. For optimized programs Vant also uses LLVM, and <code>vant doctor</code> tells you how to get it.</p></div>
+<div class="show"><div class=flag data-flag="d"><svg class="still" viewBox="0 0 60 40" aria-hidden="true"><polygon points="0 0 60 0 60 40 0 40" fill="rgb(255 205 0)"/><polygon points="0 10 60 10 60 30 0 30" fill="rgb(0 71 187)"/></svg></div><p class="go"><a class="button" href="https://github.com/lenzebest-max/vant/releases/latest">Download for Windows</a><a class="button plain" href="guide.html">Read the guide</a></p>
+<div class="sample"><pre class="code"><code>cargo install --git https://github.com/lenzebest-max/vant vantc
+
+vant new hello
+cd hello
+vant run</code></pre></div></div></section>
+</main>
+<script src="page.js" defer></script>
+<footer>
+<p>Vant is free and open source under the MIT licence. This site was written by a Vant program, and the flags, the code colours and the playground run as WebAssembly made by the Vant compiler (59 KB). About 200 lines of JavaScript connect them to the browser.</p>
+<p>Vant is not related to the Vue component library of the same name.</p>
+<nav aria-label="Footer"><a href="guide.html">Guide</a><a href="library.html">Library</a><a href="limitations.html">Limitations</a><a href="https://github.com/lenzebest-max/vant">Source</a></nav>
+</footer>
+</body>
+</html>
