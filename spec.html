@@ -19,7 +19,7 @@
 <nav aria-label="Main"><a href="index.html#language">Language</a><a href="index.html#playground">Playground</a><a href="index.html#speed">Speed</a><a href="guide.html">Docs</a><a href="https://github.com/lenzebest-max/vant">GitHub</a></nav>
 </header>
 <div class=docs><nav class=side aria-label=Documentation><ul><li><a href="guide.html">Guide</a></li><li><a href="library.html">Library</a></li><li><a href="spec.html" aria-current=page>Language reference</a><ul><li><a href="#source-text">Source text</a></li><li><a href="#keywords">Keywords</a></li><li><a href="#literals">Literals</a></li><li><a href="#types">Types</a></li><li><a href="#grammar">Grammar</a></li><li><a href="#operators">Operators</a></li><li><a href="#arithmetic">Arithmetic</a></li><li><a href="#functions-and-generics">Functions and generics</a></li><li><a href="#contracts">Contracts</a></li><li><a href="#modules">Modules</a></li><li><a href="#programs-for-the-web">Programs for the web</a></li></ul></li><li><a href="memory.html">Memory</a></li><li><a href="vant-agent-guide.html">Agent guide</a></li><li><a href="benchmarks.html">Benchmarks</a></li><li><a href="limitations.html">Limitations</a></li><li><a href="architecture.html">Inside the compiler</a></li><li><a href="decisions.html">Decisions</a></li><li><a href="roadmap.html">Roadmap</a></li></ul></nav><main id=main class=text><h1 id="language-reference">Language reference</h1>
-<p>This describes Vant 0.1 as the compiler implements it. The <a href="guide.html">guide</a> is easier to start with.</p>
+<p>This describes Vant 0.2 as the compiler implements it. The <a href="guide.html">guide</a> is easier to start with.</p>
 <h2 id="source-text">Source text</h2>
 <p>Files are UTF-8 and end in <code>.vant</code>. Comments start with <code>//</code>, and documentation comments with <code>///</code>. A statement ends at the end of its line. It continues on the next line when:</p>
 <ul><li>a bracket is still open, or the line ends with an operator or a comma</li><li>the next line starts with <code>??</code>, or with <code>.name</code> and is indented deeper than the start of the statement</li></ul>
@@ -72,7 +72,7 @@ closure   = &quot;|&quot; [ name [ &quot;:&quot; type ] { &quot;,&quot; ... } ] 
 <h2 id="programs-for-the-web">Programs for the web</h2>
 <p><code>vant build file.vant --target wasm</code> writes a WebAssembly module. <code>export fn</code> makes a function callable from the page. The module imports <code>env_write</code>, <code>env_now</code>, <code>env_wall</code> and <code>env_exit</code>, and math functions when they are used. <code>site/web/page.js</code> in the repository is a working example.</p>
 </main></div><footer>
-<p>Vant is free and open source under the MIT licence. This site was written by a Vant program, and the flags, the code colours and the playground run as WebAssembly made by the Vant compiler (59 KB). About 200 lines of JavaScript connect them to the browser.</p>
+<p>Vant is free and open source under the MIT licence. This site was written by a Vant program, and the flags, the code colours and the playground run as WebAssembly made by the Vant compiler (60 KB). About 200 lines of JavaScript connect them to the browser.</p>
 <p>Vant is not related to the Vue component library of the same name.</p>
 <nav aria-label="Footer"><a href="guide.html">Guide</a><a href="library.html">Library</a><a href="limitations.html">Limitations</a><a href="https://github.com/lenzebest-max/vant">Source</a></nav>
 </footer>

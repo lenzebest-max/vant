@@ -470,9 +470,6 @@
 <i class=k>fn</i> <i class=f>post</i>(url: <i class=t>str</i>, body: <i class=t>str</i>, kind: <i class=t>str</i> = <i class=s>&quot;application/json&quot;</i>) -&gt; <i class=t>Response</i>!
 <i class=c>/// Send any request. `headers` holds lines that end in `\r\n`.</i>
 <i class=k>fn</i> <i class=f>request</i>(method: <i class=t>str</i>, url: <i class=t>str</i>, body: <i class=t>str</i>, headers: <i class=t>str</i>) -&gt; <i class=t>Response</i>!
-<i class=k>impl</i> <i class=t>Handle</i> {
-    <i class=k>fn</i> <i class=f>drop</i>(<i class=k>mut</i> <i class=k>self</i>)
-}
 <i class=c>/// Turn `%20` and `+` back into characters.</i>
 <i class=k>fn</i> <i class=f>decode</i>(text: <i class=t>str</i>) -&gt; <i class=t>str</i>
 <i class=c>/// Read one request from a connection.</i>
@@ -536,7 +533,7 @@
 <i class=c>/// The SHA-256 digest.</i>
 <i class=k>fn</i> <i class=f>sha256</i>(data: <i class=t>List</i>[<i class=t>u8</i>]) -&gt; <i class=t>List</i>[<i class=t>u8</i>]
 </code></pre></main></div><footer>
-<p>Vant is free and open source under the MIT licence. This site was written by a Vant program, and the flags, the code colours and the playground run as WebAssembly made by the Vant compiler (59 KB). About 200 lines of JavaScript connect them to the browser.</p>
+<p>Vant is free and open source under the MIT licence. This site was written by a Vant program, and the flags, the code colours and the playground run as WebAssembly made by the Vant compiler (60 KB). About 200 lines of JavaScript connect them to the browser.</p>
 <p>Vant is not related to the Vue component library of the same name.</p>
 <nav aria-label="Footer"><a href="guide.html">Guide</a><a href="library.html">Library</a><a href="limitations.html">Limitations</a><a href="https://github.com/lenzebest-max/vant">Source</a></nav>
 </footer>

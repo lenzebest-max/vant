@@ -509,20 +509,21 @@ $ vant check --json
  &quot;message&quot;:&quot;`crew` cannot be changed&quot;,
  &quot;file&quot;:&quot;play-error.vant&quot;,&quot;line&quot;:6,&quot;column&quot;:5,&quot;end_line&quot;:6,&quot;end_column&quot;:9,
  &quot;fix&quot;:{&quot;title&quot;:&quot;declare `var crew`&quot;,
-         &quot;edits&quot;:[{&quot;line&quot;:5,&quot;column&quot;:5,&quot;end_line&quot;:5,&quot;end_column&quot;:8,&quot;start&quot;:138,&quot;end&quot;:141,&quot;text&quot;:&quot;var&quot;}]}}
+         &quot;edits&quot;:[{&quot;line&quot;:5,&quot;column&quot;:5,&quot;end_line&quot;:5,&quot;end_column&quot;:8,
+                    &quot;start&quot;:138,&quot;end&quot;:141,&quot;text&quot;:&quot;var&quot;}]}}
 </code></pre></div></div></section>
 <section class="part" id="tools"><div class="say"><h2>One kit</h2><p>Everything is in a single program: builds, tests, packages, formatting, documentation, a profiler, a memory report and an editor server.</p></div>
 <div class="show"><div class=flag data-flag="k"><svg class="still" viewBox="0 0 60 40" aria-hidden="true"><polygon points="0 0 30 0 30 40 0 40" fill="rgb(255 205 0)"/><polygon points="30 0 60 0 60 40 30 40" fill="rgb(0 71 187)"/></svg></div><dl class="kit">
 <dt>vant run</dt><dd>build and start a program</dd><dt>vant test</dt><dd>run tests, also after one crashes</dd><dt>vant fix</dt><dd>apply the fixes the compiler suggests</dd><dt>vant fmt</dt><dd>one layout for all code</dd><dt>vant profile</dt><dd>find the slow functions</dd><dt>vant memory</dt><dd>count every allocation</dd><dt>vant inspect</dt><dd>see what makes a program big</dd><dt>vant add</dt><dd>use a package from a folder or from Git</dd><dt>vant doc</dt><dd>read the library without a browser</dd>
 </dl></div></section>
-<section class="part" id="status"><div class="say"><h2>How far along it is</h2><p>Version 0.1 is young. It is good for command-line tools, experiments and learning. Do not build your company on it yet.</p><p>The <a href="limitations.html">full list of limits</a> is kept up to date.</p></div>
+<section class="part" id="status"><div class="say"><h2>How far along it is</h2><p>Version 0.2 is young. It is good for command-line tools, experiments and learning. Do not build your company on it yet.</p><p>The <a href="limitations.html">full list of limits</a> is kept up to date.</p></div>
 <div class="show"><div class=flag data-flag="h"><svg class="still" viewBox="0 0 60 40" aria-hidden="true"><polygon points="0 0 30 0 30 40 0 40" fill="rgb(255 255 255)"/><polygon points="30 0 60 0 60 40 30 40" fill="rgb(226 24 54)"/></svg></div><div class="scroll"><table class="facts left"><tbody>
-<tr><th>Works today</th><td>Everything on this page, on Windows x64. WebAssembly output. The standard library for files, JSON, time, threads, HTTP, processes, regular expressions and checksums.</td></tr>
-<tr><th>Not there yet</th><td>Async functions, channels, trait objects, computing at compile time, source-level debugging, a macOS version, and a Linux library.</td></tr>
+<tr><th>Works today</th><td>Everything on this page, on 64-bit Windows and Linux, except the profiler, which needs Windows. WebAssembly output. The standard library for files, JSON, time, threads, HTTP, processes, regular expressions and checksums.</td></tr>
+<tr><th>Not there yet</th><td>Async functions, channels, trait objects, computing at compile time, source-level debugging, HTTPS on Linux, and a macOS version.</td></tr>
 <tr><th>Planned</th><td>A compiler written in Vant, and Phantom, a small browser engine for agents written in Vant.</td></tr>
 </tbody></table></div></div></section>
-<section class="part last" id="get"><div class="say"><h2>Download</h2><p>Vant runs on 64-bit Windows. Unpack the download and put <code>vant.exe</code> on your path. Or build it from source with Rust.</p><p>Fast builds work right away. For optimized programs Vant also uses LLVM, and <code>vant doctor</code> tells you how to get it.</p></div>
-<div class="show"><div class=flag data-flag="d"><svg class="still" viewBox="0 0 60 40" aria-hidden="true"><polygon points="0 0 60 0 60 40 0 40" fill="rgb(255 205 0)"/><polygon points="0 10 60 10 60 30 0 30" fill="rgb(0 71 187)"/></svg></div><p class="go"><a class="button" href="https://github.com/lenzebest-max/vant/releases/latest">Download for Windows</a><a class="button plain" href="guide.html">Read the guide</a></p>
+<section class="part last" id="get"><div class="say"><h2>Download</h2><p>Vant runs on 64-bit Windows and Linux. Unpack the download and put the program on your path. Or build it from source with Rust.</p><p>Fast builds work right away. For optimized programs Vant also uses LLVM, and <code>vant doctor</code> tells you how to get it.</p></div>
+<div class="show"><div class=flag data-flag="d"><svg class="still" viewBox="0 0 60 40" aria-hidden="true"><polygon points="0 0 60 0 60 40 0 40" fill="rgb(255 205 0)"/><polygon points="0 10 60 10 60 30 0 30" fill="rgb(0 71 187)"/></svg></div><p class="go"><a class="button" href="https://github.com/lenzebest-max/vant/releases/latest">Download for Windows or Linux</a><a class="button plain" href="guide.html">Read the guide</a></p>
 <div class="sample"><pre class="code"><code>cargo install --git https://github.com/lenzebest-max/vant vantc
 
 vant new hello
@@ -531,7 +532,7 @@ vant run</code></pre></div></div></section>
 </main>
 <script src="page.js" defer></script>
 <footer>
-<p>Vant is free and open source under the MIT licence. This site was written by a Vant program, and the flags, the code colours and the playground run as WebAssembly made by the Vant compiler (59 KB). About 200 lines of JavaScript connect them to the browser.</p>
+<p>Vant is free and open source under the MIT licence. This site was written by a Vant program, and the flags, the code colours and the playground run as WebAssembly made by the Vant compiler (60 KB). About 200 lines of JavaScript connect them to the browser.</p>
 <p>Vant is not related to the Vue component library of the same name.</p>
 <nav aria-label="Footer"><a href="guide.html">Guide</a><a href="library.html">Library</a><a href="limitations.html">Limitations</a><a href="https://github.com/lenzebest-max/vant">Source</a></nav>
 </footer>
