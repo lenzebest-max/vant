@@ -180,7 +180,7 @@ impl Ck {
                 match it {
                     Item::Fn(d) => { let f = self.add_fn(d.clone(), *m, None, &[], None); self.define(*m, *pre, &d.name, d.name_span, Def::Fn(f)) }
                     Item::Test(_, d) => { let f = self.add_fn(d.clone(), *m, None, &[], None); self.fns[f as usize].test = true }
-                    Item::Extern(lib, fs) => for d in fs { let f = self.add_fn(d.clone(), *m, None, &[], Some(lib.clone())); self.define(*m, false, &d.name, d.name_span, Def::Fn(f)) },
+                    Item::Extern(lib, fs) => for d in fs { let f = self.add_fn(d.clone(), *m, None, &[], Some(lib.clone())); self.define(*m, *pre, &d.name, d.name_span, Def::Fn(f)) },
                     Item::Impl(im) => {
                         let st = self.sig_ty(&im.ty, *m, None);
                         if let Some((n, sp)) = &im.trait_ {
@@ -240,7 +240,11 @@ impl Ck {
     }
     pub fn lookup(&self, name: &str, m: u32) -> Option<Def> {
         if let Some(d) = self.mods[m as usize].defs.get(name) { self.mods[m as usize].used.borrow_mut().insert(name.into()); return Some(*d) }
-        self.prelude.get(name).copied()
+        let d = self.prelude.get(name).copied()?;
+        // Runtime internals are only visible to the standard library.
+        let inner = || ["rt_", "os_", "RT_", "show_", "hash_"].iter().any(|p| name.starts_with(p)) || matches!(d, Def::Fn(f) if self.fns[f as usize].ext.is_some()) || name == "Heap" || name == "Str";
+        if !self.mods[m as usize].is_std && inner() { return None }
+        Some(d)
     }
     /// Resolve a written type. Type parameters stay symbolic.
     pub fn sig_ty(&mut self, t: &TypeExpr, m: u32, self_ty: Option<Ty>) -> Ty {

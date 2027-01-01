@@ -1,0 +1,169 @@
+//  HTTP: requests over HTTP and HTTPS (TLS comes from Windows), and a small server.
+import std.net
+
+extern "winhttp.dll" {
+    fn WinHttpOpen(agent: int, access: u32, proxy: int, bypass: int, flags: u32) -> int
+    fn WinHttpConnect(session: int, host: int, port: u32, reserved: u32) -> int
+    fn WinHttpOpenRequest(connection: int, verb: int, path: int, version: int, referrer: int, accept: int, flags: u32) -> int
+    fn WinHttpSendRequest(request: int, headers: int, headers_len: u32, body: int, body_len: u32, total: u32, context: int) -> i32
+    fn WinHttpReceiveResponse(request: int, reserved: int) -> i32
+    fn WinHttpQueryHeaders(request: int, level: u32, name: int, buffer: int, size: int, index: int) -> i32
+    fn WinHttpReadData(request: int, buffer: int, count: u32, read: int) -> i32
+    fn WinHttpCloseHandle(handle: int) -> i32
+    fn WinHttpSetTimeouts(handle: int, resolve: i32, connect: i32, send: i32, receive: i32) -> i32
+}
+
+/// The parts of `http://host:port/path`.
+struct Url {
+    secure: bool
+    host: str
+    port: int
+    path: str
+}
+/// Take an address apart.
+fn parse_url(url: str) -> Url! {
+    let secure = url.starts_with("https://")
+    if not secure and not url.starts_with("http://") { fail "`{url}` must start with http:// or https://" }
+    let rest = url[if secure { 8 } else { 7 }..]
+    let cut = rest.find("/") ?? rest.find("?") ?? rest.len
+    let host = rest[..cut]
+    let path = if cut == rest.len { "/" } else { rest[cut..].copy() }
+    let hash = path.find("#") ?? path.len
+    if let c = host.find(":") { return Url(secure, host[..c].copy(), int.parse(host[c + 1..])?, path[..hash].copy()) }
+    if host.len == 0 { fail "`{url}` has no host" }
+    Url(secure, host.copy(), if secure { 443 } else { 80 }, path[..hash].copy())
+}
+
+struct Response {
+    status: int = 200
+    body: str = ""
+    kind: str = "text/plain; charset=utf-8"
+}
+/// Download an address. Redirects are followed and certificates are checked.
+fn get(url: str) -> Response! = request("GET", url, "", "")
+/// Send a body, such as JSON.
+fn post(url: str, body: str, kind: str = "application/json") -> Response! = request("POST", url, body, "Content-Type: {kind}\r\n")
+
+/// Send any request. `headers` holds lines that end in `\r\n`.
+fn request(method: str, url: str, body: str, headers: str) -> Response! {
+    let u = parse_url(url)?
+    let agent = os_wide("vant")
+    let session = Handle(id: WinHttpOpen(agent.ptr as int, 4, 0, 0, 0))
+    WinHttpSetTimeouts(session.id, 15000, 15000, 30000, 30000)
+    let host = os_wide(u.host)
+    let connection = Handle(id: WinHttpConnect(session.id, host.ptr as int, u.port as u32, 0))
+    let verb = os_wide(method)
+    let path = os_wide(u.path)
+    let r = Handle(id: WinHttpOpenRequest(connection.id, verb.ptr as int, path.ptr as int, 0, 0, 0, if u.secure { 0x800000 } else { 0 }))
+    let h = os_wide(headers)
+    if r.id == 0 or WinHttpSendRequest(r.id, h.ptr as int, (h.len - 1) as u32, body.ptr as int, body.len as u32, body.len as u32, 0) == 0 or WinHttpReceiveResponse(r.id, 0) == 0 {
+        let code = GetLastError() as int
+        fail Error("{url}: {if code == 12007 { "the address was not found" } else if code == 12002 { "timed out" } else if code == 12029 { "cannot connect" } else if code == 12175 { "the secure connection failed" } else { "network error {code}" }}", code)
+    }
+    var status: u32 = 0
+    var size: u32 = 4
+    WinHttpQueryHeaders(r.id, 0x20000013, 0, __addr(status), __addr(size), 0)
+    var kind: List[u16] = [0 repeat 256]
+    var kind_size: u32 = 510
+    WinHttpQueryHeaders(r.id, 1, 0, kind.ptr as int, __addr(kind_size), 0)
+    var text = ""
+    while true {
+        text.reserve(65536)
+        var n: u32 = 0
+        if WinHttpReadData(r.id, text.ptr as int + text.len, 65536, __addr(n)) == 0 { fail "{url}: the download was interrupted" }
+        if n == 0 { break }
+        text.len += n as int
+    }
+    Response(status: status as int, body: text, kind: os_narrow(kind.ptr as int))
+}
+private struct Handle { id: int }
+impl Handle {
+    fn drop(mut self) { if self.id != 0 { WinHttpCloseHandle(self.id) } }
+}
+
+/// A request that a server received.
+struct Request {
+    method: str
+    path: str
+    query: Map[str, str] = [:]
+    headers: Map[str, str] = [:]
+    body: str = ""
+}
+/// Turn `%20` and `+` back into characters.
+fn decode(text: str) -> str {
+    var out = ""
+    var i = 0
+    while i < text.len {
+        let c = text[i]
+        if c == '%' and i + 2 < text.len {
+            out.append_byte((hex(text[i + 1]) * 16 + hex(text[i + 2])) as u8)
+            i += 3
+        } else {
+            out.append_byte(if c == '+' { ' ' } else { c })
+            i += 1
+        }
+    }
+    out
+}
+private fn hex(c: u8) -> int = if c.is_digit() { (c - '0') as int } else { ((c | 32) -% 'a' +% 10) as int & 15 }
+
+/// Read one request from a connection.
+fn read_request(c: net.Connection) -> Request! {
+    var data = ""
+    while true {
+        if data.find("\r\n\r\n") != none { break }
+        if data.len > 65536 { fail "the request header is too large" }
+        let part = c.read()?
+        if part.len == 0 { fail "the connection closed early" }
+        data.append(part)
+    }
+    let end = data.find("\r\n\r\n")!
+    let head = data[..end].lines()
+    let first = head[0].split(" ")
+    if first.len < 3 { fail "bad request" }
+    var r = Request(method: first[0].copy(), path: "")
+    let cut = first[1].find("?") ?? first[1].len
+    r.path = decode(first[1][..cut])
+    if cut < first[1].len {
+        for pair in first[1][cut + 1..].split("&") {
+            let e = pair.find("=") ?? pair.len
+            r.query.set(decode(pair[..e]), if e < pair.len { decode(pair[e + 1..]) } else { "" })
+        }
+    }
+    for l in head[1..] { if let i = l.find(":") { r.headers.set(l[..i].lower(), l[i + 1..].trim().copy()) } }
+    let size = int.parse(r.headers.get("content-length") ?? "0") ?? 0
+    if size > 16777216 or size < 0 { fail "the request body is too large" }
+    r.body = data[end + 4..].copy()
+    while r.body.len < size {
+        let part = c.read()?
+        if part.len == 0 { fail "the connection closed early" }
+        r.body.append(part)
+    }
+    r
+}
+/// Answer requests from this computer forever, one at a time.
+fn serve(port: int, handler: fn(Request) -> Response) -> ()! {
+    let server = net.serve(port)?
+    while true {
+        let c = server.next_connection() else { continue }
+        c.timeout(10000)
+        if let .ok(r) = read_request(c) {
+            let a = handler(r)
+            let _ = c.write("HTTP/1.1 {a.status} {reason(a.status)}\r\nContent-Type: {a.kind}\r\nContent-Length: {a.body.len}\r\nConnection: close\r\n\r\n{a.body}")
+        }
+    }
+}
+private fn reason(status: int) -> str {
+    match status {
+        200 => "OK"
+        201 => "Created"
+        204 => "No Content"
+        301 => "Moved Permanently"
+        302 => "Found"
+        400 => "Bad Request"
+        403 => "Forbidden"
+        404 => "Not Found"
+        500 => "Internal Server Error"
+        _ => "Status"
+    }
+}

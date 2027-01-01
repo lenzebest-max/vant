@@ -1,0 +1,8 @@
+import std.json
+fn main() -> ()! {
+    print("start")
+    let _ = json.parse("[")?
+}
+//= start
+//exit 1
+//stderr error: JSON line 1: expected a value

@@ -1,0 +1,112 @@
+//  TCP connections.
+
+extern "ws2_32.dll" {
+    fn WSAStartup(version: u32, data: int) -> i32
+    fn socket(family: i32, kind: i32, protocol: i32) -> int
+    fn connect(s: int, address: int, size: i32) -> i32
+    fn bind(s: int, address: int, size: i32) -> i32
+    fn listen(s: int, backlog: i32) -> i32
+    fn accept(s: int, address: int, size: int) -> int
+    fn send(s: int, data: int, count: i32, flags: i32) -> i32
+    fn recv(s: int, data: int, count: i32, flags: i32) -> i32
+    fn closesocket(s: int) -> i32
+    fn setsockopt(s: int, level: i32, option: i32, value: int, size: i32) -> i32
+    fn getaddrinfo(host: int, service: int, hints: int, result: int) -> i32
+    fn freeaddrinfo(list: int)
+    fn WSAGetLastError() -> i32
+}
+static started: bool = false
+private fn setup() {
+    if unsafe { started } { return }
+    var data: Array[int, 64] = [0 repeat 64]
+    WSAStartup(0x202, __addr(data))
+    unsafe { started = true }
+}
+private fn why(what: str) -> Error {
+    let code = WSAGetLastError() as int
+    Error("{what}: {if code == 10061 { "connection refused" } else if code == 10060 { "timed out" } else if code == 10048 { "the port is in use" } else { "network error {code}" }}", code)
+}
+
+/// An open connection. It closes when it goes out of scope.
+struct Connection { handle: int }
+/// A program that waits for connections.
+struct Listener { handle: int }
+
+/// Connect to a server.
+fn open(host: str, port: int) -> Connection! {
+    setup()
+    var hints: Array[int, 6] = [0 repeat 6]
+    hints[0] = 0
+    hints[1] = 1
+    let h = host + "\0"
+    let p = "{port}\0"
+    var list = 0
+    if getaddrinfo(h.ptr as int, p.ptr as int, __addr(hints), __addr(list)) != 0 or list == 0 { fail "{host}: the address was not found" }
+    var a = list
+    while a != 0 {
+        let info = a as Ptr[int]
+        let family = (a as Ptr[i32]).load(1)
+        let s = socket(family, 1, 6)
+        if s != -1 {
+            if connect(s, info.load(4), info.load(2) as i32) == 0 {
+                freeaddrinfo(list)
+                return Connection(handle: s)
+            }
+            closesocket(s)
+        }
+        a = info.load(5)
+    }
+    let e = why("{host}:{port}")
+    freeaddrinfo(list)
+    fail e
+}
+/// Wait for connections from this computer. With `public`, from other computers too.
+fn serve(port: int, public: bool = false) -> Listener! {
+    setup()
+    let s = socket(2, 1, 6)
+    if s == -1 { fail why("port {port}") }
+    let host = if public { 0 } else { 0x0100007F }
+    var address: Array[int, 2] = [2 | (port & 255) << 24 | (port >> 8) << 16 | host << 32, 0]
+    if bind(s, __addr(address), 16) != 0 or listen(s, 128) != 0 {
+        let e = why("port {port}")
+        closesocket(s)
+        fail e
+    }
+    Listener(handle: s)
+}
+impl Listener {
+    /// Wait for the next connection.
+    fn next_connection(self) -> Connection! {
+        let s = accept(self.handle, 0, 0)
+        if s == -1 { fail why("accept") }
+        Connection(handle: s)
+    }
+    fn drop(mut self) { closesocket(self.handle) }
+    fn copy(self) -> Listener { panic("a listener cannot be copied") }
+}
+impl Connection {
+    /// Read what has arrived, up to `max` bytes. Empty text means the other side closed.
+    fn read(self, max: int = 65536) -> str! {
+        var text = ""
+        text.reserve(max)
+        let n = recv(self.handle, text.ptr as int, max as i32, 0)
+        if n < 0 { fail why("read") }
+        text.len = n as int
+        text
+    }
+    fn write(self, text: str) -> ()! {
+        var at = 0
+        while at < text.len {
+            let n = send(self.handle, text.ptr as int + at, (text.len - at).min(1048576) as i32, 0)
+            if n <= 0 { fail why("write") }
+            at += n as int
+        }
+    }
+    /// Give up reading after this many milliseconds.
+    fn timeout(self, ms: int) {
+        var v = ms as i32
+        setsockopt(self.handle, 0xFFFF, 0x1006, __addr(v), 4)
+    }
+    fn drop(mut self) { closesocket(self.handle) }
+    fn copy(self) -> Connection { panic("a connection cannot be copied") }
+}

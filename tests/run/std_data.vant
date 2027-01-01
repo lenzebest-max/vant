@@ -1,0 +1,53 @@
+import std.json { Json }
+import std.json
+import std.regex
+import std.encode
+import std.random
+import std.time
+fn main() -> ()! {
+    let j = json.parse(r#"{"name": "Ann", "tags": ["a", "b\n\u00e9"], "age": 41, "ok": true, "none": null, "pi": 3.25, "deep": {"x": [1, {"y": 2}]}}"#)?
+    print("{j.get("name").as_text()} {j.get("age").as_int()} {j.get("tags").at(1)} {j.get("deep").get("x").at(1).get("y")} {j.get("zip").is_null()}")
+    print("{j}")
+    print(Json.object(["a": .list([.number(1.0), .bool(false)]), "b": .object([:])]).pretty())
+    for bad in ["[1,", "\{\"a\" 1\}", "[1] x", "\"abc", "nul", "[01x]"] { print(json.parse(bad).error_text()) }
+    let r = regex.new(r"(\w+)@(\w+)\.(com|org)")?
+    let text = "mail bob@site.com or eve@home.org now"
+    for m in r.find_all(text) { write("{m.text(text)}:{m.text(text, 1)}/{m.text(text, 3)} ") }
+    print("")
+    print(r.replace(text, "<$2>"))
+    print("{regex.new(r"^a{2,3}b*?$")?.matches("aaabb")} {regex.new("a|b")?.matches("c")} {regex.new(r"\bcat\b")?.find("a cat")!.start()} {regex.new("(a*)*$")?.matches("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaab")} {regex.new("(a").error_text()} {regex.new("x[^0-9]+")?.find("xab12")!.end()}")
+    print("{encode.base64("Hello!!".bytes())} {str.from_bytes(encode.from_base64("SGVsbG8=")?)} {encode.hex([0, 255, 16])} {encode.crc32("123456789".bytes())}")
+    print(encode.hex(encode.sha256("abc".bytes())))
+    var a = random.seeded(42)
+    var b = random.seeded(42)
+    var same = true
+    for _ in 0..100 { if a.range(0, 1000) != b.range(0, 1000) { same = false } }
+    var xs = [1, 2, 3, 4, 5]
+    a.shuffle(mut xs)
+    xs.sort()
+    let f = a.float()
+    print("{same} {xs} {f >= 0.0 and f < 1.0}")
+    print("{time.date(0.0)} {time.date(951782400.0)} {time.date(1798761600.0)} {time.date(-86400.0)} {time.date(1e9).seconds()} {time.date(0.0).weekday()}")
+}
+//= Ann 41 "b\né" 2 true
+//= {"name":"Ann","tags":["a","b\né"],"age":41,"ok":true,"none":null,"pi":3.25,"deep":{"x":[1,{"y":2}]}}
+//= {
+//=   "a": [
+//=     1,
+//=     false
+//=   ],
+//=   "b": {}
+//= }
+//= JSON line 1: expected a value
+//= JSON line 1: expected `:` after a name
+//= JSON line 1: unexpected text after the value
+//= JSON line 1: unterminated text
+//= JSON line 1: expected a value
+//= JSON line 1: expected `,` or `]` in a list
+//= bob@site.com:bob/com eve@home.org:eve/org 
+//= mail <site> or <home> now
+//= true false 2 true regex: unmatched `(` 3
+//= SGVsbG8hIQ== Hello 00ff10 3421780262
+//= ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad
+//= true [1, 2, 3, 4, 5] true
+//= 1970-01-01T00:00:00Z 2000-02-29T00:00:00Z 2027-01-01T00:00:00Z 1969-12-31T00:00:00Z 1000000000.0 3

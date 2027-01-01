@@ -1,0 +1,58 @@
+//  Fast random numbers for games, tests and simulations. Not for secrets.
+
+/// A random number generator (xoshiro256**). The same seed gives the same numbers.
+struct Rng {
+    a: int
+    b: int
+    c: int
+    d: int
+}
+/// A generator with a fixed seed.
+fn seeded(seed: int) -> Rng {
+    var s = seed
+    var v: Array[int, 4] = [0 repeat 4]
+    for i in 0..4 {
+        s = s +% -7046029254386353131
+        var z = s
+        z = (z ^ ushr(z, 30)) *% -4658895280553007687
+        z = (z ^ ushr(z, 27)) *% -7723592293110705685
+        v[i] = z ^ ushr(z, 31)
+    }
+    Rng(v[0], v[1], v[2], v[3])
+}
+/// A generator seeded from the clock.
+fn new() -> Rng = seeded(os_nanos() ^ os_wall())
+fn ushr(x: int, n: int) -> int = (x as u64 >> n) as int
+fn rotl(x: int, k: int) -> int = x << k | ushr(x, 64 - k)
+
+impl Rng {
+    /// 64 random bits.
+    fn next_int(mut self) -> int {
+        let r = rotl(self.b *% 5, 7) *% 9
+        let t = self.b << 17
+        self.c = self.c ^ self.a
+        self.d = self.d ^ self.b
+        self.b = self.b ^ self.c
+        self.a = self.a ^ self.d
+        self.c = self.c ^ t
+        self.d = rotl(self.d, 45)
+        r
+    }
+    /// A whole number from `low` up to but not including `high`.
+    fn range(mut self, low: int, high: int) -> int {
+        if high <= low { panic("the range {low}..{high} is empty") }
+        low + __urem(self.next_int(), high - low)
+    }
+    /// A number from 0 up to but not including 1.
+    fn float(mut self) -> f64 = ushr(self.next_int(), 11) as f64 / 9007199254740992.0
+    /// True with the given probability.
+    fn chance(mut self, p: f64) -> bool = self.float() < p
+    /// Put a list into random order.
+    fn shuffle(mut self, mut xs: List[T]) {
+        var i = xs.len - 1
+        while i > 0 {
+            xs.swap(i, self.range(0, i + 1))
+            i -= 1
+        }
+    }
+}

@@ -1,0 +1,225 @@
+//  Reading and writing JSON.
+
+/// Any JSON value.
+enum Json {
+    null
+    bool(value: bool)
+    number(value: f64)
+    text(value: str)
+    list(items: List[Json])
+    object(fields: Map[str, Json])
+}
+
+/// Read JSON text.
+fn parse(text: str) -> Json! {
+    var p = Parser(text: text.copy())
+    p.space()
+    let v = p.value(0)?
+    p.space()
+    if p.at < p.text.len { fail p.error("unexpected text after the value") }
+    v
+}
+
+impl Json {
+    /// A field of an object, or `null`.
+    fn get(self, key: str) -> view Json {
+        if let .object(f) = self { if let v = f.get(key) { return v } }
+        NOTHING
+    }
+    /// An item of a list, or `null`.
+    fn at(self, index: int) -> view Json {
+        if let .list(v) = self { if index >= 0 and index < v.len { return v[index] } }
+        NOTHING
+    }
+    fn is_null(self) -> bool = self == Json.null
+    fn as_text(self) -> str? = if let .text(s) = self { .some(s.copy()) } else { none }
+    fn as_number(self) -> f64? = if let .number(n) = self { .some(n) } else { none }
+    fn as_int(self) -> int? = if let .number(n) = self { .some(n as int) } else { none }
+    fn as_bool(self) -> bool? = if let .bool(b) = self { .some(b) } else { none }
+    /// The items of a list; empty for anything else.
+    fn items(self) -> view List[Json] {
+        if let .list(v) = self { return v }
+        NO_ITEMS
+    }
+    fn show_into(self, mut out: str) { self.write(mut out, -1, 0) }
+    /// JSON text with line breaks and indentation.
+    fn pretty(self) -> str {
+        var s = ""
+        self.write(mut s, 2, 0)
+        s
+    }
+    private fn write(self, mut out: str, indent: int, depth: int) {
+        match self {
+            .null => out.append("null")
+            .bool(b) => out.append(if b { "true" } else { "false" })
+            .number(n) => {
+                if n == n.floor() and n.abs() < 1e15 { out.append("{n as int}") } else if n.is_finite() { out.append("{n}") } else { out.append("null") }
+            }
+            .text(s) => show_quoted(s, mut out)
+            .list(v) => {
+                out.append("[")
+                for i, x in v {
+                    if i > 0 { out.append(",") }
+                    line(mut out, indent, depth + 1)
+                    x.write(mut out, indent, depth + 1)
+                }
+                if v.len > 0 { line(mut out, indent, depth) }
+                out.append("]")
+            }
+            .object(f) => {
+                out.append("\{")
+                var first = true
+                for k, x in f {
+                    if not first { out.append(",") }
+                    first = false
+                    line(mut out, indent, depth + 1)
+                    show_quoted(k, mut out)
+                    out.append(if indent >= 0 { ": " } else { ":" })
+                    x.write(mut out, indent, depth + 1)
+                }
+                if f.len > 0 { line(mut out, indent, depth) }
+                out.append("\}")
+            }
+        }
+    }
+}
+const NOTHING: Json = .null
+const NO_ITEMS: List[Json] = []
+private fn line(mut out: str, indent: int, depth: int) {
+    if indent < 0 { return }
+    out.append("\n")
+    for _ in 0..indent * depth { out.append(" ") }
+}
+
+private struct Parser {
+    text: str
+    at: int = 0
+}
+impl Parser {
+    fn error(self, what: str) -> Error {
+        var line = 1
+        for b in self.text.bytes()[..self.at.min(self.text.len)] { if b == '\n' { line += 1 } }
+        Error("JSON line {line}: {what}")
+    }
+    fn peek(self) -> u8 = if self.at < self.text.len { self.text[self.at] } else { 0 }
+    fn space(mut self) { while self.at < self.text.len and self.text[self.at] <= ' ' { self.at += 1 } }
+    fn word(mut self, w: str) -> bool {
+        if not self.text[self.at..].starts_with(w) { return false }
+        self.at += w.len
+        true
+    }
+    fn value(mut self, depth: int) -> Json! {
+        if depth > 500 { fail self.error("the nesting is too deep") }
+        let c = self.peek()
+        if c == '\{' {
+            self.at += 1
+            var f: Map[str, Json] = [:]
+            self.space()
+            if self.peek() == '\}' {
+                self.at += 1
+                return Json.object(f)
+            }
+            while true {
+                self.space()
+                if self.peek() != '"' { fail self.error("expected a name in double quotes") }
+                let k = self.string()?
+                self.space()
+                if self.peek() != ':' { fail self.error("expected `:` after a name") }
+                self.at += 1
+                self.space()
+                f.set(k, self.value(depth + 1)?)
+                self.space()
+                let e = self.peek()
+                self.at += 1
+                if e == '\}' { return Json.object(f) }
+                if e != ',' { fail self.error("expected `,` or `\}` in an object") }
+            }
+        }
+        if c == '[' {
+            self.at += 1
+            var v: List[Json] = []
+            self.space()
+            if self.peek() == ']' {
+                self.at += 1
+                return Json.list(v)
+            }
+            while true {
+                self.space()
+                v.push(self.value(depth + 1)?)
+                self.space()
+                let e = self.peek()
+                self.at += 1
+                if e == ']' { return Json.list(v) }
+                if e != ',' { fail self.error("expected `,` or `]` in a list") }
+            }
+        }
+        if c == '"' { return Json.text(self.string()?) }
+        if self.word("true") { return Json.bool(true) }
+        if self.word("false") { return Json.bool(false) }
+        if self.word("null") { return Json.null }
+        let from = self.at
+        while self.at < self.text.len {
+            let d = self.text[self.at]
+            if not (d.is_digit() or d == '-' or d == '+' or d == '.' or d == 'e' or d == 'E') { break }
+            self.at += 1
+        }
+        if from == self.at { fail self.error("expected a value") }
+        let n = f64.parse(self.text[from..self.at]) else { fail self.error("this is not a number") }
+        Json.number(n)
+    }
+    fn hex4(mut self) -> int! {
+        if self.at + 4 > self.text.len { fail self.error("incomplete \\u escape") }
+        var x = 0
+        for i in 0..4 {
+            let c = self.text[self.at + i]
+            let d = if c.is_digit() { c - '0' } else if c >= 'a' and c <= 'f' { c - 'a' + 10 } else if c >= 'A' and c <= 'F' { c - 'A' + 10 } else { fail self.error("bad \\u escape") }
+            x = x * 16 + d as int
+        }
+        self.at += 4
+        x
+    }
+    fn string(mut self) -> str! {
+        self.at += 1
+        var out = ""
+        var from = self.at
+        while true {
+            if self.at >= self.text.len { fail self.error("unterminated text") }
+            let c = self.text[self.at]
+            if c == '"' {
+                out.append(self.text[from..self.at])
+                self.at += 1
+                return out
+            }
+            if c < ' ' { fail self.error("control characters must be escaped") }
+            if c != '\\' {
+                self.at += 1
+                continue
+            }
+            out.append(self.text[from..self.at])
+            self.at += 2
+            if self.at > self.text.len { fail self.error("unterminated text") }
+            match self.text[self.at - 1] {
+                'n' => out.append("\n")
+                't' => out.append("\t")
+                'r' => out.append("\r")
+                'b' => out.append("\x08")
+                'f' => out.append("\x0c")
+                'u' => {
+                    var x = self.hex4()?
+                    if x >= 0xD800 and x < 0xDC00 and self.word("\\u") {
+                        let y = self.hex4()?
+                        x = 0x10000 + ((x - 0xD800) << 10) + (y - 0xDC00)
+                    }
+                    if x >= 0xD800 and x < 0xE000 or x > 0x10FFFF or x < 0 { x = 0xFFFD }
+                    out.append_char(x as char)
+                }
+                e => {
+                    if e != '"' and e != '\\' and e != '/' { fail self.error("unknown escape") }
+                    out.append_byte(e)
+                }
+            }
+            from = self.at
+        }
+        out
+    }
+}

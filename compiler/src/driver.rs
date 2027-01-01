@@ -8,6 +8,16 @@ pub const STD: &[(&str, &str)] = &[
     ("core", include_str!("../../std/core.vant")),
     ("os_windows", include_str!("../../std/os_windows.vant")),
     ("os_wasm", include_str!("../../std/os_wasm.vant")),
+    ("fs", include_str!("../../std/fs.vant")),
+    ("time", include_str!("../../std/time.vant")),
+    ("random", include_str!("../../std/random.vant")),
+    ("json", include_str!("../../std/json.vant")),
+    ("thread", include_str!("../../std/thread.vant")),
+    ("net", include_str!("../../std/net.vant")),
+    ("http", include_str!("../../std/http.vant")),
+    ("process", include_str!("../../std/process.vant")),
+    ("regex", include_str!("../../std/regex.vant")),
+    ("encode", include_str!("../../std/encode.vant")),
 ];
 pub fn std_source(n: &str) -> Option<&'static str> { STD.iter().find(|s| s.0 == n).map(|s| s.1) }
 

@@ -1,0 +1,74 @@
+//  Other programs and the environment.
+
+extern "kernel32.dll" {
+    fn CreatePipe(read: int, write: int, security: int, size: u32) -> i32
+    fn SetHandleInformation(handle: int, mask: u32, flags: u32) -> i32
+    fn CreateProcessW(app: int, line: int, security: int, thread: int, inherit: i32, flags: u32, env: int, dir: int, startup: int, info: int) -> i32
+    fn GetExitCodeProcess(process: int, code: int) -> i32
+}
+
+/// What a finished program printed, and its exit code.
+struct Output {
+    code: int
+    text: str
+}
+/// Environment variable, if set.
+fn env(name: str) -> str? = os_env(name)
+
+private fn quote(a: str) -> str {
+    if a.len > 0 and a.find(" ") == none and a.find("\"") == none and a.find("\t") == none { return a.copy() }
+    var out = "\""
+    var slashes = 0
+    for c in a {
+        if c == '\\' {
+            slashes += 1
+            continue
+        }
+        for _ in 0..(if c == '"' { slashes * 2 + 1 } else { slashes }) { out.append("\\") }
+        slashes = 0
+        out.append("{c}")
+    }
+    for _ in 0..slashes * 2 { out.append("\\") }
+    out + "\""
+}
+/// Run a program without a shell, wait for it, and collect everything it prints.
+fn run(program: str, args: List[str] = [], dir: str = "") -> Output! {
+    flush()
+    var security: Array[int, 3] = [24, 0, 1]
+    var read = 0
+    var write = 0
+    if CreatePipe(__addr(read), __addr(write), __addr(security), 0) == 0 { fail os_error("pipe") }
+    SetHandleInformation(read, 1, 0)
+    var line = quote(program)
+    for a in args { line.append(" {quote(a)}") }
+    let wide = os_wide(line)
+    let folder = os_wide(dir)
+    var startup: Array[int, 13] = [0 repeat 13]
+    startup[0] = 104
+    startup[7] = 0x100 << 32
+    startup[10] = GetStdHandle(0xFFFFFFF6)
+    startup[11] = write
+    startup[12] = write
+    var info: Array[int, 3] = [0 repeat 3]
+    let ok = CreateProcessW(0, wide.ptr as int, 0, 0, 1, 0x8000000, 0, if dir.len > 0 { folder.ptr as int } else { 0 }, __addr(startup), __addr(info))
+    CloseHandle(write)
+    if ok == 0 {
+        let e = os_error(program)
+        CloseHandle(read)
+        fail e
+    }
+    var text = ""
+    while true {
+        text.reserve(4096)
+        let n = os_file_read(read, text.ptr as int + text.len, text.cap - text.len)
+        if n <= 0 { break }
+        text.len += n
+    }
+    os_wait(info[0])
+    var code: u32 = 0
+    GetExitCodeProcess(info[0], __addr(code))
+    CloseHandle(info[0])
+    CloseHandle(info[1])
+    CloseHandle(read)
+    Output(code: code as int, text: text)
+}

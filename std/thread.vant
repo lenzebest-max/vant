@@ -1,0 +1,64 @@
+//  Data-parallel work on all processor cores. Closures passed here may read
+//  shared values but not change them, so data races cannot happen.
+
+/// Number of processor cores.
+fn cores() -> int = os_cores()
+
+/// Call `f(i)` for every `i` in `0..count`, spread over the cores.
+fn each(count: int, f: sync fn(int)) {
+    let workers = os_cores().min(count)
+    if workers <= 1 {
+        for i in 0..count { f(i) }
+        return
+    }
+    os_threads_on()
+    let grain = (count / (workers * 8)).max(1)
+    var next = 0
+    let at = __addr(next)
+    start(workers, |unused: int| {
+        while true {
+            let from = __atomic_add(at, grain)
+            if from >= count { break }
+            for i in from..(from + grain).min(count) { f(i) }
+        }
+    })
+}
+private fn start(workers: int, work: sync fn(int)) {
+    join(workers, work, |unused: int| {
+        os_thread_init()
+        work(0)
+        os_thread_done()
+    })
+}
+private fn join(workers: int, here: sync fn(int), there: sync fn(int)) {
+    var handles: List[int] = []
+    for _ in 1..workers { handles.push(os_thread_start(__closure_code(there), __closure_env(there))) }
+    here(0)
+    for h in handles { os_join(h) }
+}
+
+/// Apply `f` to every element, spread over the cores. The order is kept.
+fn map(xs: List[T], f: sync fn(T) -> U) -> List[U] {
+    var out = List[U]()
+    out.reserve(xs.len)
+    let to = out.ptr
+    each(xs.len, |i| to.store(i, f(xs[i])))
+    out.len = xs.len
+    out
+}
+
+/// A number that several threads may change safely.
+struct Counter { cell: Ptr[int] }
+/// A shared counter that starts at `value`.
+fn counter(value: int) -> Counter {
+    let p = rt_alloc(8) as Ptr[int]
+    p.store(0, value)
+    Counter(cell: p)
+}
+impl Counter {
+    /// Add and return the previous value.
+    fn add(self, n: int) -> int = __atomic_add(self.cell as int, n)
+    fn get(self) -> int = __atomic_load(self.cell as int)
+    fn drop(mut self) { rt_free(self.cell as Ptr[u8], 8) }
+    fn copy(self) -> Counter = counter(self.get())
+}

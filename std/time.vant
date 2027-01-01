@@ -1,0 +1,60 @@
+//  Clocks, dates and waiting.
+
+/// Seconds since 1970-01-01 UTC.
+fn now() -> f64 = os_wall() as f64 / 1e9
+/// Wait for a number of milliseconds.
+fn sleep(ms: int) {
+    flush()
+    os_sleep(ms)
+}
+
+/// Measures elapsed time with a clock that never jumps.
+struct Timer { start: int = os_nanos() }
+impl Timer {
+    fn nanos(self) -> int = os_nanos() - self.start
+    fn ms(self) -> f64 = self.nanos() as f64 / 1e6
+    fn seconds(self) -> f64 = self.nanos() as f64 / 1e9
+}
+/// Start measuring.
+fn start() -> Timer = Timer(start: os_nanos())
+
+/// A date and time of day in UTC.
+struct Date {
+    year: int
+    month: int
+    day: int
+    hour: int = 0
+    minute: int = 0
+    second: int = 0
+}
+/// Convert seconds since 1970 to a date.
+fn date(seconds: f64) -> Date {
+    let total = seconds.floor() as int
+    let days = (total - total.modulo(86400)) / 86400
+    let rest = total.modulo(86400)
+    // Count years from March, so that the leap day comes last.
+    let z = days + 719468
+    let era = (if z >= 0 { z } else { z - 146096 }) / 146097
+    let doe = z - era * 146097
+    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100)
+    let mp = (5 * doy + 2) / 153
+    let month = if mp < 10 { mp + 3 } else { mp - 9 }
+    Date(year: yoe + era * 400 + (month <= 2) as int, month: month, day: doy - (153 * mp + 2) / 5 + 1, hour: rest / 3600, minute: rest / 60 % 60, second: rest % 60)
+}
+impl Date {
+    /// Seconds since 1970.
+    fn seconds(self) -> f64 {
+        let y = self.year - (self.month <= 2) as int
+        let era = (if y >= 0 { y } else { y - 399 }) / 400
+        let yoe = y - era * 400
+        let mp = (self.month + 9) % 12
+        let doy = (153 * mp + 2) / 5 + self.day - 1
+        let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy
+        ((era * 146097 + doe - 719468) * 86400 + self.hour * 3600 + self.minute * 60 + self.second) as f64
+    }
+    /// 0 for Monday to 6 for Sunday.
+    fn weekday(self) -> int = ((self.seconds() as int - (self.seconds() as int).modulo(86400)) / 86400 + 3).modulo(7)
+    /// ISO 8601, such as `2027-01-01T12:30:00Z`.
+    fn show(self) -> str = "{self.year:04}-{self.month:02}-{self.day:02}T{self.hour:02}:{self.minute:02}:{self.second:02}Z"
+}

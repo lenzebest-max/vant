@@ -1,0 +1,47 @@
+//native
+import std.fs
+import std.process
+import std.thread
+import std.time
+fn work(n: int) -> int {
+    var a = 0
+    for i in 0..n { a = (a * 31 + i) % 1000003 }
+    a
+}
+fn main() -> ()! {
+    let dir = fs.join(process.env("TEMP") ?? ".", "vant-test-dir")
+    fs.make_dir(fs.join(dir, "sub/deep"))?
+    let p = fs.join(dir, "a.txt")
+    fs.write(p, "one\n")?
+    fs.append(p, "two\n")?
+    print("{fs.read(p)?.lines()} {fs.exists(p)} {fs.is_dir(dir)} {fs.extension(p)} {fs.name(p)}")
+    fs.rename(p, fs.join(dir, "sub/b.txt"))?
+    print("{fs.list(dir)?} {fs.walk(dir)?.len} {fs.read_bytes(fs.join(dir, "sub/b.txt"))?.len}")
+    print("{fs.read(p).is_ok()}")
+    fs.remove(fs.join(dir, "sub/b.txt"))?
+    fs.remove_dir(fs.join(dir, "sub/deep"))?
+    fs.remove_dir(fs.join(dir, "sub"))?
+    fs.remove_dir(dir)?
+    print("{fs.exists(dir)}")
+    let o = process.run("cmd", ["/c", "echo hi & exit 3"])?
+    print("{o.code} {o.text.trim()}")
+    let xs = [1000, 2000, 3000, 4000, 5000, 6000, 7000, 8000]
+    print("{thread.map(xs, |x| work(x)) == xs.map(|x| work(x))}")
+    let c = thread.counter(0)
+    thread.each(10000, |i| { let _ = c.add(i) })
+    print("{c.get()}")
+    let names = thread.map([1, 2, 3, 4, 5, 6, 7, 8, 9], |x| "n{x}".repeat(x))
+    print("{names[8]} {names.len}")
+    let t = time.start()
+    time.sleep(20)
+    print("{t.ms() >= 15.0}")
+}
+//= ["one", "two"] true true txt a.txt
+//= ["sub"] 1 8
+//= false
+//= false
+//= 3 hi
+//= true
+//= 49995000
+//= n9n9n9n9n9n9n9n9n9 9
+//= true

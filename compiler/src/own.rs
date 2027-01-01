@@ -19,12 +19,12 @@ struct Own<'a> {
     ck: &'a mut Ck, locals: &'a [Local], inst: u32,
     pos: u32, uses: HashMap<LocalId, Vec<u32>>, decl: HashMap<LocalId, u32>, srcs: HashMap<LocalId, Vec<Path>>,
     events: Vec<Event>, loops: Vec<(u32, u32)>, groups: Vec<Vec<(u32, u32)>>,
-    held: Vec<(Vec<Path>, Span, Option<u32>)>, st: State, breaks: Vec<Vec<State>>, conts: Vec<Vec<State>>, quiet: bool, in_closure: u32,
+    held: Vec<(Vec<Path>, Span, Option<u32>)>, st: State, breaks: Vec<Vec<State>>, conts: Vec<Vec<State>>, quiet: bool, in_closure: u32, sib: HashMap<LocalId, u32>,
 }
 
 pub fn check(ck: &mut Ck, inst: u32, f: &Rc<TFn>) {
     let n = f.locals.len();
-    let mut o = Own { ck, locals: &f.locals, inst, pos: 0, uses: HashMap::new(), decl: HashMap::new(), srcs: HashMap::new(), events: vec![], loops: vec![], groups: vec![], held: vec![], st: State { v: vec![St::Live; n], dead: false }, breaks: vec![], conts: vec![], quiet: false, in_closure: 0 };
+    let mut o = Own { ck, locals: &f.locals, inst, pos: 0, uses: HashMap::new(), decl: HashMap::new(), srcs: HashMap::new(), events: vec![], loops: vec![], groups: vec![], held: vec![], st: State { v: vec![St::Live; n], dead: false }, breaks: vec![], conts: vec![], quiet: false, in_closure: 0, sib: HashMap::new() };
     for p in &f.params { o.decl.insert(*p, 0); }
     o.ex(&f.body);
     o.conflicts();
@@ -65,6 +65,11 @@ impl<'a> Own<'a> {
         let mut v = match self.locals[l as usize].kind { LK::Alias | LK::View if !self.locals[l as usize].param => vec![], _ => vec![Path { root: l, fields: vec![], exact: true }] };
         if let Some(s) = self.srcs.get(&l) { v.extend(s.iter().cloned()) }
         v
+    }
+    /// Can two places share memory? Names bound by one pattern never do.
+    fn clash(&self, a: &[Path], b: &[Path]) -> bool {
+        if a.iter().any(|p| self.sib.get(&p.root).is_some_and(|g| b.iter().any(|q| q.root != p.root && self.sib.get(&q.root) == Some(g)))) && !a.iter().any(|p| self.sib.contains_key(&p.root) && b.iter().any(|q| q.root == p.root)) { return false }
+        a.iter().any(|p| b.iter().any(|q| overlap(p, q)))
     }
     /// Does a view point into a value that only lives for this statement?
     fn temp(&self, e: &TE) -> bool {
@@ -117,6 +122,8 @@ impl<'a> Own<'a> {
                 if d >= e.pos { continue }
                 // Changing something through the view's own binding is not a conflict.
                 if e.paths.iter().any(|p| p.root == *v) { continue }
+                // Names bound by the same pattern stand for different parts of the value.
+                if let Some(g) = self.sib.get(v) { if e.paths.iter().any(|p| self.sib.get(&p.root) == Some(g)) { continue } }
                 let Some(us) = self.uses.get(v) else { continue };
                 let later = us.iter().any(|&u| u > e.pos && !self.groups.iter().any(|g| { let f = |x: u32| g.iter().position(|r| r.0 <= x && x < r.1); matches!((f(e.pos), f(u)), (Some(a), Some(b)) if a != b) }));
                 let around = self.loops.iter().any(|l| d < l.0 && l.0 <= e.pos && e.pos < l.1 && us.iter().any(|&u| l.0 <= u && u < l.1));
@@ -138,8 +145,9 @@ impl<'a> Own<'a> {
         self.decl.entry(l).or_insert(self.pos);
         if matches!(self.locals[l as usize].kind, LK::Alias | LK::View | LK::MutRef) { self.srcs.entry(l).or_default().extend(paths) }
     }
-    fn bind_pat(&mut self, p: &TPat, paths: &[Path]) {
-        match p { TPat::Bind(l) => { self.st.v[*l as usize] = St::Live; self.bind(*l, paths.to_vec()) } TPat::Variant(_, v, _) | TPat::Tuple(v, _) => v.iter().for_each(|p| self.bind_pat(p, paths)), TPat::Lit(e) => self.ex(e), TPat::Range(a, b, _) => { self.ex(a); self.ex(b) } TPat::Wild => {} }
+    fn bind_pat(&mut self, p: &TPat, paths: &[Path]) { let g = self.pos; self.bind_part(p, paths, g) }
+    fn bind_part(&mut self, p: &TPat, paths: &[Path], g: u32) {
+        match p { TPat::Bind(l) => { if !self.quiet { self.sib.insert(*l, g); } self.st.v[*l as usize] = St::Live; self.bind(*l, paths.to_vec()) } TPat::Variant(_, v, _) | TPat::Tuple(v, _) => v.iter().for_each(|p| self.bind_part(p, paths, g)), TPat::Lit(e) => self.ex(e), TPat::Range(a, b, _) => { self.ex(a); self.ex(b) } TPat::Wild => {} }
     }
     fn view_paths(&self, e: &TE) -> Vec<Path> { let mut p = self.paths(e); for p in &mut p { p.exact = false } p }
     fn cond(&mut self, c: &TCond) {
@@ -189,8 +197,8 @@ impl<'a> Own<'a> {
                 for (i, a) in args.iter().enumerate() {
                     for (j, b) in args.iter().enumerate() {
                         if i == j || b.conv == Conv::Own && !matches!(b.e.k, TK::Closure(_)) { continue }
-                        let hit = a.conv == Conv::Mut && ps[i].iter().find(|p| ps[j].iter().any(|q| overlap(p, q))).is_some()
-                            || i > j && self.events.get(ranges[i].0..ranges[i].1).is_some_and(|ev| ev.iter().any(|ev| ev.paths.iter().any(|p| ps[j].iter().any(|q| overlap(p, q)))));
+                        let hit = a.conv == Conv::Mut && self.clash(&ps[i], &ps[j])
+                            || i > j && self.events.get(ranges[i].0..ranges[i].1).is_some_and(|ev| ev.iter().any(|ev| self.clash(&ev.paths, &ps[j])));
                         if hit {
                             let n = ps[j].first().map_or(String::new(), |p| self.locals[p.root as usize].name.clone());
                             self.err(Diag::new("E0306", b.e.span, format!("`{n}` is changed by this call, so it cannot be used in another argument")).note_at(a.e.span, "changed here").note("pass a `.copy()`, or compute the value before the call"));

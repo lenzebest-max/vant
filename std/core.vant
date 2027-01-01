@@ -110,6 +110,7 @@ fn rt_class_size(class: int) -> int {
 }
 
 fn rt_alloc(size: int) -> Ptr[u8] {
+    if __profiling() { rt_prof_add(size) }
     if size > 32768 { return os_alloc(size) as Ptr[u8] }
     let class = rt_class(size)
     let heap = rt_heap()
@@ -136,6 +137,7 @@ fn rt_alloc_slow(heap: Ptr[Heap], size: int) -> Ptr[u8] {
 
 fn rt_free(p: Ptr[u8], size: int) {
     if size <= 0 { return }
+    if __profiling() { rt_prof_sub(size) }
     if size > 32768 {
         os_free(p as int, size)
         return
@@ -147,7 +149,13 @@ fn rt_free(p: Ptr[u8], size: int) {
 }
 
 fn rt_realloc(p: Ptr[u8], old: int, size: int) -> Ptr[u8] {
-    if old > 32768 and size > 32768 { return os_realloc(p as int, old, size) as Ptr[u8] }
+    if old > 32768 and size > 32768 {
+        if __profiling() {
+            rt_prof_sub(old)
+            rt_prof_add(size)
+        }
+        return os_realloc(p as int, old, size) as Ptr[u8]
+    }
     if old <= 32768 and size <= 32768 and rt_class(old) == rt_class(size) { return p }
     let q = rt_alloc(size)
     __mem_copy(q as int, p as int, if old < size { old } else { size })
@@ -166,6 +174,22 @@ fn rt_alloc_zero(count: int, size: int) -> Ptr[u8] {
 }
 
 // ----------------------------------------------------- start, end, panics ---
+
+// Numbers for `vant memory`.
+static rt_sizes: Array[int, 64] = [0 repeat 64]
+fn rt_prof_add(size: int) {
+    __atomic_add(__addr(rt_stat_count), 1)
+    __atomic_add(__addr(rt_stat_total), size)
+    let now = __atomic_add(__addr(rt_stat_bytes), size) + size
+    if now > rt_stat_peak { rt_stat_peak = now }
+    if size > 0 { rt_sizes[64 - __clz(size)] += 1 }
+}
+fn rt_prof_sub(size: int) { __atomic_add(__addr(rt_stat_bytes), 0 - size) }
+fn rt_prof_show() {
+    let (count, total, peak, left) = (rt_stat_count, rt_stat_total, rt_stat_peak, rt_stat_bytes)
+    eprint("\n{count} allocations, {total} bytes in total, {peak} bytes at most at once, {left} bytes never freed")
+    for i in 1..64 { if rt_sizes[i] > 0 { eprint("{rt_sizes[i]:>10} x up to {(1 << i) - 1} bytes") } }
+}
 
 static rt_out: str = ""
 static rt_err: str = ""
@@ -207,6 +231,7 @@ fn rt_flush() {
 }
 fn rt_finish() {
     rt_flush()
+    if __profiling() { rt_prof_show() }
     os_exit(0)
 }
 fn rt_report(result: T!) {

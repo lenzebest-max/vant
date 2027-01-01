@@ -68,7 +68,7 @@ impl<'a> Lexer<'a> {
                 if chain { out.pop(); }
             }
             if c.is_ascii_digit() { let t = self.number(end); out.push(Token { t, span: self.sp(a) }); continue }
-            if c == b'"' || c == b'r' && self.s.get(self.i + 1) == Some(&b'"') {
+            if c == b'"' || c == b'r' && { let mut j = self.i + 1; while self.s.get(j) == Some(&b'#') { j += 1 } self.s.get(j) == Some(&b'"') } {
                 let t = self.string(end); out.push(Token { t, span: self.sp(a) }); continue
             }
             if c == b'\'' {
@@ -179,9 +179,14 @@ impl<'a> Lexer<'a> {
         let a = self.i;
         let raw = self.s[self.i] == b'r';
         if raw { self.i += 1 }
+        // `r#"..."#` may contain quotes.
+        let mut hashes = 0;
+        while raw && self.s[self.i] == b'#' { hashes += 1; self.i += 1 }
         let triple = self.s[self.i..end].starts_with(b"\"\"\"");
-        let q: &[u8] = if triple { b"\"\"\"" } else { b"\"" };
-        self.i += q.len();
+        let n = if triple { 3 } else { 1 };
+        self.i += n;
+        let mut q = vec![b'"'; n]; q.resize(n + hashes, b'#');
+        let q = &q[..];
         if triple && self.s.get(self.i) == Some(&b'\r') { self.i += 1 }
         if triple && self.s.get(self.i) == Some(&b'\n') { self.i += 1 }
         // Lines of a `"""` text are indented relative to its closing quotes.

@@ -24,3 +24,15 @@ fn main() {
     if xs.len > 1 { eat(c) }
     print(c.name) //! E0301
 }
+
+enum Two { both(a: str, b: str) }
+fn siblings(mut t: Two, mut u: Two) {
+    match mut t { .both(a, b) => {
+        a.append(b)
+        print(b)
+    } }
+    match mut u { .both(a, b) => {
+        u = Two.both("", "") //! E0304
+        print(a + b)
+    } }
+}

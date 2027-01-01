@@ -263,10 +263,31 @@ fn os_threads_on() {
 }
 /// Start a thread that runs `code(data)`, with its own allocator state.
 fn os_thread_start(code: int, data: int) -> int = CreateThread(0, 0, code, data, 0, 0)
+static os_heaps: int = 0
+/// Give the thread an allocator: one that a finished thread left behind, or a new one.
 fn os_thread_init() {
-    let h = os_pages(65536)
-    (h as Ptr[Heap]).at(0).chunk = 65536
+    rt_acquire()
+    var h = os_heaps
+    if h != 0 { os_heaps = (h as Ptr[int]).load(0) }
+    rt_release()
+    if h == 0 {
+        h = os_pages(65536)
+        (h as Ptr[Heap]).at(0).chunk = 65536
+    } else {
+        (h as Ptr[int]).store(0, 0)
+    }
     TlsSetValue(os_tls as u32, h)
+}
+fn os_thread_done() {
+    let h = TlsGetValue(os_tls as u32)
+    rt_acquire()
+    (h as Ptr[int]).store(0, os_heaps)
+    os_heaps = h
+    rt_release()
+}
+fn os_join(handle: int) {
+    WaitForSingleObject(handle, 0xFFFFFFFF)
+    CloseHandle(handle)
 }
 fn os_semaphore() -> int = CreateSemaphoreW(0, 0, 1000000, 0)
 fn os_signal(semaphore: int, count: int) { ReleaseSemaphore(semaphore, count as i32, 0) }

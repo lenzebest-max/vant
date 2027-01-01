@@ -1,0 +1,323 @@
+//  Regular expressions that always finish in linear time.
+//  Supported: . \d \w \s \b [a-z] [^a-z] ( ) (?: ) | * + ? {m,n} ^ $ and lazy *? +? ??
+
+private enum Op {
+    any
+    byte(b: u8)
+    set(index: int)
+    split(a: int, b: int)
+    jump(to: int)
+    save(slot: int)
+    start
+    end
+    word
+    done
+}
+/// A compiled pattern.
+struct Regex {
+    ops: List[Op]
+    sets: List[List[bool]]
+    groups: int
+}
+/// Where a pattern matched. `groups[0]` is the whole match, as byte positions; -1 means unused.
+struct Match {
+    groups: List[(int, int)]
+}
+impl Match {
+    fn start(self) -> int = self.groups[0].0
+    fn end(self) -> int = self.groups[0].1
+    /// The text of a group; empty when the group was not used.
+    fn text(self, source: str, group: int = 0) -> str {
+        let (a, b) = self.groups[group]
+        if a < 0 { "" } else { source[a..b].copy() }
+    }
+}
+/// Compile a pattern.
+fn new(pattern: str) -> Regex! {
+    var c = Compiler(text: pattern.copy())
+    c.ops.push(.save(0))
+    c.choice(0)?
+    if c.at < pattern.len { fail "regex: unmatched `)`" }
+    c.ops.push(.save(1))
+    c.ops.push(.done)
+    Regex(ops: take(mut c.ops), sets: take(mut c.sets), groups: c.groups)
+}
+private struct Compiler {
+    text: str
+    at: int = 0
+    ops: List[Op] = []
+    sets: List[List[bool]] = []
+    groups: int = 1
+}
+impl Compiler {
+    fn more(self) -> bool = self.at < self.text.len
+    fn eat(mut self, c: u8) -> bool {
+        if not self.more() or self.text[self.at] != c { return false }
+        self.at += 1
+        true
+    }
+    /// Insert an instruction and move the targets behind it.
+    fn insert(mut self, at: int, op: Op) {
+        for mut o in self.ops {
+            match mut o {
+                .split(a, b) => {
+                    if a >= at { a += 1 }
+                    if b >= at { b += 1 }
+                }
+                .jump(t) => { if t >= at { t += 1 } }
+                _ => {}
+            }
+        }
+        self.ops.insert(at, op)
+    }
+    fn choice(mut self, depth: int) -> ()! {
+        if depth > 200 { fail "regex: the nesting is too deep" }
+        let start = self.ops.len
+        self.sequence(depth)?
+        if self.eat('|') {
+            self.insert(start, .split(0, 0))
+            let jump = self.ops.len
+            self.ops.push(.jump(0))
+            self.ops[start] = .split(start + 1, self.ops.len)
+            self.choice(depth + 1)?
+            self.ops[jump] = .jump(self.ops.len)
+        }
+    }
+    fn sequence(mut self, depth: int) -> ()! {
+        while self.more() and self.text[self.at] != '|' and self.text[self.at] != ')' {
+            let start = self.ops.len
+            self.atom(depth)?
+            self.repeated(start)?
+        }
+    }
+    fn repeated(mut self, start: int) -> ()! {
+        if not self.more() { return }
+        var low = 0
+        var high = -1
+        let c = self.text[self.at]
+        if c == '*' { self.at += 1 }
+        else if c == '+' {
+            low = 1
+            self.at += 1
+        } else if c == '?' {
+            high = 1
+            self.at += 1
+        } else if c == '\{' {
+            let end = self.text.find("\}", self.at) else { fail "regex: unmatched `\{`" }
+            let p = self.text[self.at + 1..end].split(",")
+            low = int.parse(p[0])?
+            high = if p.len == 1 { low } else if p[1].len == 0 { -1 } else { int.parse(p[1])? }
+            if low > 1000 or high > 1000 { fail "regex: too many repetitions" }
+            self.at = end + 1
+        } else {
+            return
+        }
+        let lazy = self.eat('?')
+        let body = self.ops[start..].copy()
+        self.ops.truncate(start)
+        for _ in 0..low { self.paste(body, start) }
+        if high < 0 {
+            let at = self.ops.len
+            self.ops.push(.done)
+            self.paste(body, start)
+            self.ops.push(.jump(at))
+            self.ops[at] = fork(at + 1, self.ops.len, lazy)
+        } else {
+            var forks: List[int] = []
+            for _ in low..high {
+                forks.push(self.ops.len)
+                self.ops.push(.done)
+                self.paste(body, start)
+            }
+            for f in forks { self.ops[f] = fork(f + 1, self.ops.len, lazy) }
+        }
+    }
+    fn paste(mut self, body: List[Op], from: int) {
+        let d = self.ops.len - from
+        for o in body {
+            self.ops.push(match o {
+                .split(a, b) => Op.split(a + d, b + d)
+                .jump(t) => Op.jump(t + d)
+                x => x.copy()
+            })
+        }
+    }
+    fn atom(mut self, depth: int) -> ()! {
+        let c = self.text[self.at]
+        self.at += 1
+        match c {
+            '.' => self.ops.push(.any)
+            '^' => self.ops.push(.start)
+            '$' => self.ops.push(.end)
+            '(' => {
+                let keep = not self.text[self.at..].starts_with("?:")
+                let g = self.groups
+                if keep {
+                    self.groups += 1
+                    self.ops.push(.save(g * 2))
+                } else {
+                    self.at += 2
+                }
+                self.choice(depth + 1)?
+                if not self.eat(')') { fail "regex: unmatched `(`" }
+                if keep { self.ops.push(.save(g * 2 + 1)) }
+            }
+            '[' => {
+                var s: List[bool] = [false repeat 256]
+                let negate = self.eat('^')
+                var first = true
+                while first or not self.eat(']') {
+                    first = false
+                    if not self.more() { fail "regex: unmatched `[`" }
+                    var a = self.text[self.at]
+                    self.at += 1
+                    if a == '\\' and self.more() {
+                        a = self.text[self.at]
+                        self.at += 1
+                        if class(a, mut s) { continue }
+                        a = escape(a)
+                    }
+                    var b = a
+                    if self.at + 1 < self.text.len and self.text[self.at] == '-' and self.text[self.at + 1] != ']' {
+                        b = self.text[self.at + 1]
+                        self.at += 2
+                    }
+                    for i in a as int..=b as int { s[i] = true }
+                }
+                if negate { for mut x in s { x = not x } }
+                self.ops.push(.set(self.sets.len))
+                self.sets.push(s)
+            }
+            '\\' => {
+                if not self.more() { fail "regex: `\\` at the end" }
+                let e = self.text[self.at]
+                self.at += 1
+                var s: List[bool] = [false repeat 256]
+                if e == 'b' { self.ops.push(.word) }
+                else if class(e, mut s) {
+                    self.ops.push(.set(self.sets.len))
+                    self.sets.push(s)
+                } else { self.ops.push(.byte(escape(e))) }
+            }
+            '*' | '+' | '?' => fail "regex: nothing to repeat"
+            x => self.ops.push(.byte(x))
+        }
+    }
+}
+private fn fork(a: int, b: int, lazy: bool) -> Op = if lazy { Op.split(b, a) } else { Op.split(a, b) }
+private fn escape(c: u8) -> u8 = if c == 'n' { '\n' } else if c == 't' { '\t' } else if c == 'r' { '\r' } else { c }
+private fn is_word(c: u8) -> bool = c.is_letter() or c.is_digit() or c == '_'
+private fn class(c: u8, mut s: List[bool]) -> bool {
+    let k = c | 32
+    if k != 'd' and k != 'w' and k != 's' { return false }
+    for i in 0..256 {
+        let b = i as u8
+        let hit = if k == 'd' { b.is_digit() } else if k == 'w' { is_word(b) } else { b.is_space() }
+        if hit == (c == k) { s[i] = true }
+    }
+    true
+}
+private struct Threads {
+    pcs: List[int] = []
+    saves: List[List[int]] = []
+    seen: List[int]
+}
+impl Regex {
+    private fn add(self, mut t: Threads, pc: int, text: str, at: int, mut save: List[int]) {
+        if t.seen[pc] == at { return }
+        t.seen[pc] = at
+        match self.ops[pc] {
+            .jump(to) => self.add(mut t, to, text, at, mut save)
+            .split(a, b) => {
+                self.add(mut t, a, text, at, mut save)
+                self.add(mut t, b, text, at, mut save)
+            }
+            .save(n) => {
+                let old = save[n]
+                save[n] = at
+                self.add(mut t, pc + 1, text, at, mut save)
+                save[n] = old
+            }
+            .start => { if at == 0 { self.add(mut t, pc + 1, text, at, mut save) } }
+            .end => { if at == text.len { self.add(mut t, pc + 1, text, at, mut save) } }
+            .word => {
+                let before = at > 0 and is_word(text[at - 1])
+                let after = at < text.len and is_word(text[at])
+                if before != after { self.add(mut t, pc + 1, text, at, mut save) }
+            }
+            _ => {
+                t.pcs.push(pc)
+                t.saves.push(save.copy())
+            }
+        }
+    }
+    /// The first match at or after byte `start`.
+    fn find(self, text: str, start: int = 0) -> Match? {
+        var now = Threads(seen: [-1 repeat self.ops.len])
+        var then = Threads(seen: [-1 repeat self.ops.len])
+        var best: List[int]? = none
+        var at = start
+        var blank: List[int] = [-1 repeat self.groups * 2]
+        while at <= text.len {
+            if best == none { self.add(mut now, 0, text, at, mut blank) }
+            if now.pcs.len == 0 { break }
+            for i, pc in now.pcs {
+                let hit = match self.ops[pc] {
+                    .any => at < text.len and text[at] != '\n'
+                    .byte(b) => at < text.len and text[at] == b
+                    .set(s) => at < text.len and self.sets[s][text[at] as int]
+                    .done => {
+                        best = now.saves[i].copy()
+                        break
+                    }
+                    _ => false
+                }
+                if hit {
+                    var s = now.saves[i].copy()
+                    self.add(mut then, pc + 1, text, at + 1, mut s)
+                }
+            }
+            now.pcs.clear()
+            now.saves.clear()
+            (now, then) = (then, now)
+            at += 1
+        }
+        let b = best else { return none }
+        var g: List[(int, int)] = []
+        for i in 0..self.groups { g.push((b[i * 2], b[i * 2 + 1])) }
+        .some(Match(groups: g))
+    }
+    fn matches(self, text: str) -> bool = self.find(text) != none
+    /// All matches that do not overlap.
+    fn find_all(self, text: str) -> List[Match] {
+        var out: List[Match] = []
+        var at = 0
+        while at <= text.len {
+            let m = self.find(text, at) else { break }
+            at = if m.end() == m.start() { m.end() + 1 } else { m.end() }
+            out.push(m.copy())
+        }
+        out
+    }
+    /// Replace every match. `$1` to `$9` insert groups.
+    fn replace(self, text: str, with: str) -> str {
+        var out = ""
+        var at = 0
+        for m in self.find_all(text) {
+            out.append(text[at..m.start()])
+            var i = 0
+            while i < with.len {
+                if with[i] == '$' and i + 1 < with.len and with[i + 1].is_digit() and (with[i + 1] - '0') as int < self.groups {
+                    out.append(m.text(text, (with[i + 1] - '0') as int))
+                    i += 2
+                } else {
+                    out.append_byte(with[i])
+                    i += 1
+                }
+            }
+            at = m.end()
+        }
+        out.append(text[at..])
+        out
+    }
+}
