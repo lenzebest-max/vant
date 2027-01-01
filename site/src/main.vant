@@ -213,7 +213,7 @@ fn front(size: str) -> str! {
     out.append("""
         <section class="part wide" id="speed"><div class="say"><h2>Speed</h2>
         <p>The same programs in Vant, Rust and C, with the same algorithms and the same processor settings. Shorter bars are better. Each group has its own scale.</p>
-        <p>On most programs the three are close. Vant wins the tree benchmark by far, because it brings its own memory allocator and the others use the one in Windows. Leave that one out, and Vant takes {factor(r, "vant", "rust", "trees"):.2} times as long as Rust on average.</p>
+        <p>On most programs the three are close. Vant wins the tree benchmark by far, because it brings its own memory allocator and the others use the one in Windows; on Linux that lead is half as big. Leave that one out, and Vant takes {factor(r, "vant", "rust", "trees"):.2} times as long as Rust on average.</p>
         <p>Rust sorts faster. Vant also needs more memory for the word count.</p>
         <p class="small">{code.escape(bench.get("cpu").as_text() ?? "")}, {bench.get("os").as_text() ?? ""}. {tools.get("rust").as_text() ?? ""}, {tools.get("c").as_text() ?? ""}. Middle of {bench.get("runs").as_int() ?? 0} runs on {bench.get("date").as_text() ?? ""}. {bench.get("note").as_text() ?? ""} <a href="benchmarks.html">How this was measured</a>.</p></div>
         <div class="show">{flag_mark('s')}<div class="key" aria-hidden="true"><span class="dot vant"></span>Vant <span class="dot rust"></span>Rust <span class="dot c"></span>C</div>{chart(r, "ms")}{table(r)}</div></section>

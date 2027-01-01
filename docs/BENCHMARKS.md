@@ -23,6 +23,18 @@ The programs are in `bench/`, one folder for each language. Each version uses th
 
 There is no C version of the word count, because C has no hash map in its library.
 
+## A check on Linux
+
+The tree result depends on the system's allocator, so three programs were also run on Linux, in WSL on the same computer (Debian, GCC 14.2.0, the middle of 7 runs, no Rust):
+
+| Program | Vant | C |
+|---|---:|---:|
+| Binary trees | 403 ms | 781 ms |
+| Fannkuch | 96 ms | 122 ms |
+| Sorting | 123 ms | 573 ms |
+
+With the allocator of glibc, the lead in the tree benchmark shrinks from four times to less than two.
+
 ## Conditions of the published numbers
 
 The published run was made while the computer was in use, limited to 4 threads at below-normal priority. All programs ran under the same limits. Run `node bench/run.mjs` to repeat it on your machine.

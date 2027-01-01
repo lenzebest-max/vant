@@ -191,7 +191,7 @@ Middle of 11 runs in milliseconds, for the whole program. Lower is better, and t
 
 Three things to know before you quote these:
 
-- The tree benchmark measures memory allocators. Vant brings its own; the Rust and C programs use the default one of Windows. With a faster allocator they would do much better.
+- The tree benchmark measures memory allocators. Vant brings its own; the Rust and C programs use the default one of Windows. On Linux, where the default allocator is faster, the lead over C is about two times instead of four.
 - Vant needs almost four times as much memory as Rust for the word count, and it sorts more slowly.
 - The run was limited to 4 threads at below-normal priority, on a computer in use (Ryzen 5 7500X3D, Windows 11, rustc 1.99.0, GCC 16.2.0).
 
