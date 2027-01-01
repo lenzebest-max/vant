@@ -8,6 +8,9 @@ pub const STD: &[(&str, &str)] = &[
     ("core", include_str!("../../std/core.vant")),
     ("os_windows", include_str!("../../std/os_windows.vant")),
     ("os_wasm", include_str!("../../std/os_wasm.vant")),
+    ("os_linux", include_str!("../../std/os_linux.vant")),
+    ("os_math", include_str!("../../std/os_math.vant")),
+    ("os_math_c", include_str!("../../std/os_math_c.vant")),
     ("fs", include_str!("../../std/fs.vant")),
     ("time", include_str!("../../std/time.vant")),
     ("random", include_str!("../../std/random.vant")),
@@ -15,10 +18,16 @@ pub const STD: &[(&str, &str)] = &[
     ("thread", include_str!("../../std/thread.vant")),
     ("net", include_str!("../../std/net.vant")),
     ("http", include_str!("../../std/http.vant")),
+    ("process_linux", include_str!("../../std/process_linux.vant")),
+    ("net_linux", include_str!("../../std/net_linux.vant")),
+    ("http_send", include_str!("../../std/http_send.vant")),
+    ("http_send_linux", include_str!("../../std/http_send_linux.vant")),
     ("process", include_str!("../../std/process.vant")),
     ("regex", include_str!("../../std/regex.vant")),
     ("encode", include_str!("../../std/encode.vant")),
 ];
+/// Is this a module that programs import, rather than a part for one system?
+pub fn std_public(n: &str) -> bool { n != "core" && !n.starts_with("os_") && !n.ends_with("_linux") && n != "http_send" }
 pub fn std_source(n: &str) -> Option<&'static str> { STD.iter().find(|s| s.0 == n).map(|s| s.1) }
 
 pub struct Loaded { pub ck: Ck, pub user: Vec<u32> }
@@ -37,13 +46,13 @@ pub fn load(main_path: &str, main: String, target: Target, extra: Vec<(String, S
         im
     };
     let os = match target { Target::Windows => "os_windows", Target::Linux => "os_linux", Target::Wasm => "os_wasm" };
-    for n in ["core", os] { add(&mut src, n, format!("std/{n}.vant"), std_source(n).unwrap_or("").into(), true, true); }
+    for n in ["core", os, if target == Target::Linux { "os_math" } else { "os_math_c" }] { add(&mut src, n, format!("std/{n}.vant"), std_source(n).unwrap_or("").into(), true, true); }
     let mut todo = add(&mut src, "main", main_path.into(), main, false, false);
     let mut seen: HashSet<String> = extra.iter().map(|e| e.0.clone()).collect();
     for (m, p, t) in extra { todo.extend(add(&mut src, &m, p, t, false, false)) }
     while let Some(m) = todo.pop() {
         if !seen.insert(m.clone()) { continue }
-        if let Some(s) = m.strip_prefix("std.") { if let Some(t) = std_source(s) { todo.extend(add(&mut src, &m, format!("std/{s}.vant"), t.into(), true, false)) } continue }
+        if let Some(s) = m.strip_prefix("std.") { let own = if target == Target::Linux { std_source(&format!("{s}_linux")) } else { None }; if let Some(t) = own.or_else(|| std_source(s)) { todo.extend(add(&mut src, &m, format!("std/{s}{}.vant", if own.is_some() { "_linux" } else { "" }), t.into(), true, false)) } continue }
         if let Some((p, t)) = read(&m) { todo.extend(add(&mut src, &m, p, t, false, false)) }
     }
     let mut ck = Ck::new(src);

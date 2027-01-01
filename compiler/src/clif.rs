@@ -10,7 +10,7 @@ fn t(v: V) -> c::Type { match v { V::I8 => types::I8, V::I16 => types::I16, V::I
 fn sig(cc: CallConv, p: impl Iterator<Item = V>, r: Option<V>) -> Signature { let mut s = Signature::new(cc); s.params.extend(p.map(|v| AbiParam::new(t(v)))); s.returns.extend(r.map(|v| AbiParam::new(t(v)))); s }
 fn fl() -> MemFlagsData { MemFlagsData::trusted() }
 
-struct Ids { funcs: Vec<FuncId>, exts: Vec<FuncId>, data: Vec<DataId>, mem: [FuncId; 3] }
+struct Ids { funcs: Vec<FuncId>, exts: Vec<FuncId>, data: Vec<DataId>, mem: [FuncId; 3], sys: Option<FuncId> }
 
 pub fn compile(m: &ir::Module, target: Target, gui: bool) -> Result<(Vec<u8>, link::Symbols), String> {
     let mut b = settings::builder();
@@ -22,7 +22,8 @@ pub fn compile(m: &ir::Module, target: Target, gui: bool) -> Result<(Vec<u8>, li
     let cc = isa.default_call_conv();
     let mut om = ObjectModule::new(ObjectBuilder::new(isa.clone(), "vant", cranelift_module::default_libcall_names()).map_err(|e| e.to_string())?);
     let er = |e: cranelift_module::ModuleError| e.to_string();
-    let mut ids = Ids { funcs: vec![], exts: vec![], data: vec![], mem: [FuncId::from_u32(0); 3] };
+    let mut ids = Ids { funcs: vec![], exts: vec![], data: vec![], mem: [FuncId::from_u32(0); 3], sys: None };
+    if target == Target::Linux { ids.sys = Some(om.declare_function("vant_syscall", Linkage::Import, &sig(cc, [V::I64; 7].into_iter(), Some(V::I64))).map_err(er)?) }
     for (i, n) in ["memcpy", "memmove", "memset"].iter().enumerate() {
         let s = sig(cc, [V::Ptr, V::Ptr, V::I64].into_iter().enumerate().map(|(j, v)| if i == 2 && j == 1 { V::I32 } else { v }), Some(V::Ptr));
         ids.mem[i] = om.declare_function(n, Linkage::Import, &s).map_err(er)?;
@@ -185,6 +186,7 @@ impl Fb<'_, '_> {
                 return Some(match *n {
                     "atomic_add" => self.b.ins().atomic_rmw(types::I64, g, c::AtomicRmwOp::Add, v[0], v[1]),
                     "atomic_load" => self.b.ins().atomic_load(types::I64, g, v[0]),
+                    "syscall" => { let id = self.ids.sys.expect("system calls are for Linux"); let f = self.fref(id); let mut a = v.clone(); while a.len() < 7 { a.push(self.b.ins().iconst(types::I64, 0)) } let c = self.b.ins().call(f, &a); self.b.inst_results(c)[0] }
                     "atomic_store" => { self.b.ins().atomic_store(g, v[1], v[0]); v[1] }
                     "atomic_cas" => self.b.ins().atomic_cas(g, v[0], v[1], v[2]),
                     _ => self.b.ins().iconst(types::I64, 0),

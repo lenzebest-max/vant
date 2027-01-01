@@ -138,8 +138,8 @@ pub fn make(a: &Args, u: &Unit, l: &mut Loaded, p: Profile, h: How) -> Result<Bu
     let t0 = Instant::now();
     let tg = target(a);
     if !h.tests && l.main_fn().is_none() && (tg != Target::Wasm || l.exports().is_empty()) { return Err("the program has no `fn main()`".into()) }
-    let mut use_llvm = p != Profile::Dev || a.has("llvm") || tg == Target::Linux;
-    if use_llvm && tg == Target::Windows && build::llvm_dir().is_none() {
+    let mut use_llvm = p != Profile::Dev || a.has("llvm");
+    if use_llvm && tg != Target::Wasm && build::llvm_dir().is_none() {
         eprintln!("note: LLVM was not found, so the built-in code generator is used; the program will be larger and slower (see `vant doctor`)");
         use_llvm = false;
     }
@@ -225,7 +225,7 @@ fn command(a: &Args) -> Result<(), String> {
         "explain" => { let c = first.ok_or("usage: vant explain E0301")?.to_uppercase(); match EXPLAIN.iter().find(|e| e.0 == c) { Some(e) => println!("{}: {}", e.0, e.1), None => return Err(format!("there is no error code {c}")) } }
         "doc" => {
             let m = first.unwrap_or("");
-            if m.is_empty() && project::find_root(&std::env::current_dir().unwrap_or_default()).is_none() { println!("Standard library modules (vant doc NAME):\n  core"); for s in STD.iter().filter(|s| s.0 != "core" && !s.0.starts_with("os_")) { println!("  std.{}", s.0) } return Ok(()) }
+            if m.is_empty() && project::find_root(&std::env::current_dir().unwrap_or_default()).is_none() { println!("Standard library modules (vant doc NAME):\n  core"); for s in STD.iter().filter(|s| vantc::driver::std_public(s.0)) { println!("  std.{}", s.0) } return Ok(()) }
             if m == "core" || m.starts_with("std.") { print!("{}", std_doc(m)?); return Ok(()) }
             let (_, l) = open(true)?; for &m in &l.user { println!("// {}\n{}", l.ck.mods[m as usize].name, ai::module(&l.ck, m, true)) }
         }
@@ -281,7 +281,7 @@ fn query(a: &Args) -> Result<String, String> {
     answer(q, a.pos.get(1).map(|s| s.as_str()), a.pos.get(2).map(|s| s.as_str())).map_err(|e| if e.is_empty() { usage.into() } else { e })
 }
 pub fn answer(q: &str, arg: Option<&str>, file: Option<&str>) -> Result<String, String> {
-    if q == "std" { return match arg { Some(m) => std_doc(m), None => Ok(format!("core (always available)\n{}", STD.iter().filter(|s| s.0 != "core" && !s.0.starts_with("os_")).map(|s| format!("std.{}\n", s.0)).collect::<String>())) } }
+    if q == "std" { return match arg { Some(m) => std_doc(m), None => Ok(format!("core (always available)\n{}", STD.iter().filter(|s| vantc::driver::std_public(s.0)).map(|s| format!("std.{}\n", s.0)).collect::<String>())) } }
     let file = if q == "outline" { arg.or(file) } else { file };
     let at = if q == "type" { let s = arg.ok_or("")?; let mut p = s.rsplitn(3, ':'); let c: usize = p.next().and_then(|x| x.parse().ok()).ok_or("")?; let l: usize = p.next().and_then(|x| x.parse().ok()).ok_or("")?; Some((p.next().ok_or("")?.to_string(), l, c)) } else { None };
     let u = unit(at.as_ref().map(|a| a.0.as_str()).or(file))?;

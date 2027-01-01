@@ -1,0 +1,32 @@
+# Builds the downloads when a version is tagged, such as v0.2.0.
+name: Release
+on:
+  push: { tags: ["v*"] }
+permissions: { contents: write }
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - { os: windows-latest, target: x86_64-pc-windows-msvc, name: windows-x64, exe: vant.exe, static: "-C target-feature=+crt-static" }
+          - { os: ubuntu-latest, target: x86_64-unknown-linux-musl, name: linux-x64, exe: vant, static: "" }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    defaults: { run: { shell: bash } }
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ github.ref_name }}
+      RUSTFLAGS: ${{ matrix.static }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install stable --profile minimal --target ${{ matrix.target }} --component llvm-tools && rustup default stable
+      - run: cargo build --release --target ${{ matrix.target }}
+      - run: node tests/run.mjs --vant target/${{ matrix.target }}/release/${{ matrix.exe }} --profile release
+      - name: Pack
+        run: |
+          dir="vant-${TAG#v}-${{ matrix.name }}"
+          mkdir "$dir"
+          cp "target/${{ matrix.target }}/release/${{ matrix.exe }}" LICENSE README.md VANT_AGENT_GUIDE.md "$dir/"
+          if [ "${{ matrix.name }}" = windows-x64 ]; then 7z a "$dir.zip" "$dir"; else tar czf "$dir.tar.gz" "$dir"; fi
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "Vant ${TAG#v}" --generate-notes || true
+          gh release upload "$TAG" "$dir".[zt]* --clobber

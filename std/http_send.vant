@@ -1,0 +1,49 @@
+//  Requests over HTTP and HTTPS. Windows follows redirects and checks certificates.
+
+extern "winhttp.dll" {
+    fn WinHttpOpen(agent: int, access: u32, proxy: int, bypass: int, flags: u32) -> int
+    fn WinHttpConnect(session: int, host: int, port: u32, reserved: u32) -> int
+    fn WinHttpOpenRequest(connection: int, verb: int, path: int, version: int, referrer: int, accept: int, flags: u32) -> int
+    fn WinHttpSendRequest(request: int, headers: int, headers_len: u32, body: int, body_len: u32, total: u32, context: int) -> i32
+    fn WinHttpReceiveResponse(request: int, reserved: int) -> i32
+    fn WinHttpQueryHeaders(request: int, level: u32, name: int, buffer: int, size: int, index: int) -> i32
+    fn WinHttpReadData(request: int, buffer: int, count: u32, read: int) -> i32
+    fn WinHttpCloseHandle(handle: int) -> i32
+    fn WinHttpSetTimeouts(handle: int, resolve: i32, connect: i32, send: i32, receive: i32) -> i32
+}
+
+/// Send a request and return the status, the body and its kind.
+fn send(method: str, url: str, secure: bool, host: str, port: int, path: str, body: str, headers: str) -> (int, str, str, str)! {
+    let agent = os_wide("vant")
+    let session = Handle(id: WinHttpOpen(agent.ptr as int, 4, 0, 0, 0))
+    WinHttpSetTimeouts(session.id, 15000, 15000, 30000, 30000)
+    let name = os_wide(host)
+    let connection = Handle(id: WinHttpConnect(session.id, name.ptr as int, port as u32, 0))
+    let verb = os_wide(method)
+    let place = os_wide(path)
+    let r = Handle(id: WinHttpOpenRequest(connection.id, verb.ptr as int, place.ptr as int, 0, 0, 0, if secure { 0x800000 } else { 0 }))
+    let h = os_wide(headers)
+    if r.id == 0 or WinHttpSendRequest(r.id, h.ptr as int, (h.len - 1) as u32, body.ptr as int, body.len as u32, body.len as u32, 0) == 0 or WinHttpReceiveResponse(r.id, 0) == 0 {
+        let code = GetLastError() as int
+        fail Error("{url}: {if code == 12007 { "the address was not found" } else if code == 12002 { "timed out" } else if code == 12029 { "cannot connect" } else if code == 12175 { "the secure connection failed" } else { "network error {code}" }}", code)
+    }
+    var status: u32 = 0
+    var size: u32 = 4
+    WinHttpQueryHeaders(r.id, 0x20000013, 0, __addr(status), __addr(size), 0)
+    var kind: List[u16] = [0 repeat 256]
+    var kind_size: u32 = 510
+    WinHttpQueryHeaders(r.id, 1, 0, kind.ptr as int, __addr(kind_size), 0)
+    var text = ""
+    while true {
+        text.reserve(65536)
+        var n: u32 = 0
+        if WinHttpReadData(r.id, text.ptr as int + text.len, 65536, __addr(n)) == 0 { fail "{url}: the download was interrupted" }
+        if n == 0 { break }
+        text.len += n as int
+    }
+    (status as int, text, os_narrow(kind.ptr as int), "")
+}
+private struct Handle { id: int }
+impl Handle {
+    fn drop(mut self) { if self.id != 0 { WinHttpCloseHandle(self.id) } }
+}

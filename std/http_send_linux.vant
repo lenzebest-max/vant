@@ -1,0 +1,58 @@
+//  Requests over HTTP. HTTPS needs TLS, which Vant does not have on Linux yet.
+import std.net
+
+/// Send a request and return the status, the body and its kind.
+fn send(method: str, url: str, secure: bool, host: str, port: int, path: str, body: str, headers: str) -> (int, str, str, str)! {
+    if secure { fail "{url}: HTTPS is not available on Linux yet" }
+    let c = net.open(host, port)?
+    c.timeout(30000)
+    let size = if body.len > 0 or method != "GET" { "Content-Length: {body.len}\r\n" } else { "" }
+    c.write("{method} {path.replace(" ", "%20")} HTTP/1.1\r\nHost: {host}{if port == 80 { "" } else { ":{port}" }}\r\nUser-Agent: vant\r\nAccept: */*\r\nConnection: close\r\n{size}{headers}\r\n{body}")?
+    var data = ""
+    while true {
+        let part = c.read()?
+        if part.len == 0 { break }
+        data.append(part)
+    }
+    let end = data.find("\r\n\r\n") else { fail "{url}: the answer is not HTTP" }
+    let head = data[..end].lines()
+    let first = head[0].words()
+    if first.len < 2 or not first[0].starts_with("HTTP/") { fail "{url}: the answer is not HTTP" }
+    let status = int.parse(first[1])?
+    var (kind, place, length, chunks) = ("", "", -1, false)
+    for l in head[1..] {
+        let i = l.find(":") else { continue }
+        let value = l[i + 1..].trim()
+        match l[..i].lower() {
+            "content-type" => { kind = value.copy() }
+            "location" => { place = value.copy() }
+            "content-length" => { length = int.parse(value) ?? -1 }
+            "transfer-encoding" => { chunks = value.lower().ends_with("chunked") }
+            _ => {}
+        }
+    }
+    let rest = data[end + 4..]
+    if chunks { return (status, join(rest) ?? { fail "{url}: the download was interrupted" }, kind, place) }
+    if length > rest.len and method != "HEAD" { fail "{url}: the download was interrupted" }
+    (status, if length >= 0 and length < rest.len { rest[..length].copy() } else { rest.copy() }, kind, place)
+}
+/// Put a body together that was sent in pieces, each with its size in front.
+fn join(data: str) -> str? {
+    var out = ""
+    var at = 0
+    while true {
+        let line = data[at..].find("\r\n") ?? { return none }
+        var size = 0
+        for b in data[at..at + line].bytes() {
+            let d = if b >= '0' and b <= '9' { b as int - 48 } else if (b | 32) >= 'a' and (b | 32) <= 'f' { (b | 32) as int - 87 } else { break }
+            size = size * 16 + d
+            if size > data.len { return none }
+        }
+        at += line + 2
+        if size == 0 { return .some(out) }
+        if at + size + 2 > data.len { return none }
+        out.append(data[at..at + size])
+        at += size + 2
+    }
+    none
+}

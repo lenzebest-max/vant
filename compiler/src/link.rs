@@ -162,11 +162,15 @@ pub fn pe(obj: &[u8], entry: &str, libs: &HashMap<String, String>, gui: bool) ->
     Ok((o, syms))
 }
 
+/// The entry point, threads and memory copies for Linux; see linux/start.s.
+const START: &[u8] = include_bytes!("linux/start.bin");
+const NAMES: &[(&str, usize)] = &[("vant_thread", 16), ("vant_local", 80), ("memcpy", 96), ("memmove", 96), ("memset", 384), ("memcmp", 512), ("bcmp", 512), ("vant_syscall", 576)];
+
 /// Link an ELF object into a static Linux executable.
 pub fn elf(obj: &[u8], entry: &str) -> Result<(Vec<u8>, Symbols), String> {
     let f = object::File::parse(obj).map_err(|e| format!("cannot read the object file: {e}"))?;
     const IMAGE: usize = 0x400000;
-    let (mut text, mut ro, mut data) = (vec![], vec![], vec![]);
+    let (mut text, mut ro, mut data) = (START.to_vec(), vec![], vec![]);
     let mut place: HashMap<usize, (u8, usize)> = HashMap::new();
     let mut bss = 0;
     for s in f.sections() {
@@ -184,7 +188,7 @@ pub fn elf(obj: &[u8], entry: &str) -> Result<(Vec<u8>, Symbols), String> {
     let r_off = up(t_off + text.len(), 4096); let r_va = IMAGE + r_off;
     let d_off = up(r_off + ro.len(), 4096); let d_va = IMAGE + d_off;
     let base = [t_va, r_va, d_va, d_va + data.len()];
-    let va = |i: object::SymbolIndex| -> Result<usize, String> { let s = f.symbol_by_index(i).map_err(|e| e.to_string())?; match s.section() { SymbolSection::Section(x) => place.get(&x.0).map(|(k, o)| base[*k as usize] + o + s.address() as usize).ok_or_else(|| "relocation into a discarded section".into()), _ => Err(format!("undefined symbol `{}`", s.name().unwrap_or("?"))) } };
+    let va = |i: object::SymbolIndex| -> Result<usize, String> { let s = f.symbol_by_index(i).map_err(|e| e.to_string())?; match s.section() { SymbolSection::Section(x) => place.get(&x.0).map(|(k, o)| base[*k as usize] + o + s.address() as usize).ok_or_else(|| "relocation into a discarded section".into()), _ => { let n = s.name().unwrap_or("?"); NAMES.iter().find(|x| x.0 == n).map(|x| t_va + x.1).ok_or_else(|| format!("`{n}` is not available for Linux")) } } };
     for s in f.sections() {
         let Some(&(k, o)) = place.get(&s.index().0) else { continue };
         for (off, r) in s.relocations() {
@@ -200,6 +204,9 @@ pub fn elf(obj: &[u8], entry: &str) -> Result<(Vec<u8>, Symbols), String> {
     for s in f.symbols() { if s.is_definition() { let n = s.name().unwrap_or(""); if let Ok(v) = va(s.index()) { if n == entry { e = Some(v) } if v >= t_va && v < t_va + text.len() && !n.is_empty() { syms.push(((v - t_va) as u32, n.to_string())) } } } }
     syms.sort();
     let e = e.ok_or("no entry point")?;
+    // The first bytes of the program call the entry function with a tidy stack.
+    p32(&mut text, 3, (e as i64 - (t_va + 7) as i64) as u32);
+    let e = t_va;
     let mut o = vec![0u8; hdr];
     o[..16].copy_from_slice(&[0x7F, b'E', b'L', b'F', 2, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
     let w = |o: &mut Vec<u8>, at: usize, v: u64, n: usize| o[at..at + n].copy_from_slice(&v.to_le_bytes()[..n]);

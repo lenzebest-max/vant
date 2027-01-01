@@ -43,7 +43,7 @@ test "an empty fleet" {
 ```
 
 - **Memory safe without a garbage collector.** Each value has one owner and is freed when that owner ends. There are no lifetime names to write.
-- **Small programs.** A complete Hello World is 4.5 KB. Vant writes the executable itself, without a C runtime or an outside linker.
+- **Small programs.** A complete Hello World for Windows is 4.5 KB. Vant writes the executable itself, without a C runtime or an outside linker.
 - **Fast.** Optimized programs run close to Rust and C; see the [numbers](#speed), including the ones Vant loses. A development build of the same programs takes about 25 ms.
 - **Errors with fixes.** Most messages come with an edit that `vant fix` can apply.
 - **Made for agents.** Signatures, context, affected tests and errors are available as JSON and over MCP.
@@ -55,12 +55,12 @@ The website is written in Vant. Its flags are a cloth simulation in Vant compile
 
 ## Status
 
-Vant is at version 0.1. It is a working language with tests, and it is too young for production.
+Vant is at version 0.2. It is a working language with tests, and it is too young for production.
 
 | | |
 |---|---|
-| **Works** | The language core, ownership checks, three code generators (LLVM, Cranelift, WebAssembly), the standard library, packages, formatter, language server, MCP server, profiler, on Windows x64 |
-| **Missing** | Linux and macOS, async and channels, trait objects, closures that can be stored, a debugger |
+| **Works** | The language core, ownership checks, three code generators (LLVM, Cranelift, WebAssembly), the standard library, packages, formatter, language server, MCP server, on Windows x64 and Linux x64. The profiler works on Windows. |
+| **Missing** | macOS and ARM, HTTPS on Linux, async and channels, trait objects, closures that can be stored, a debugger |
 | **Planned** | A compiler written in Vant, and [Phantom](docs/ROADMAP.md), a browser engine for agents. Work on both has not started. |
 
 [Limitations](docs/LIMITATIONS.md) has the full list.
@@ -68,6 +68,8 @@ Vant is at version 0.1. It is a working language with tests, and it is too young
 ## Install
 
 **Windows:** download the zip from [Releases](https://github.com/lenzebest-max/vant/releases/latest), unpack it, and add the folder to your `PATH`. The program is not signed, so Windows may ask before it runs.
+
+**Linux:** download the `tar.gz` from the same page, unpack it, and put `vant` in a folder of your `PATH`. It needs no other libraries, and neither do the programs it builds.
 
 **From source**, with [Rust](https://rustup.rs):
 
@@ -227,7 +229,7 @@ Build and test it:
 ```
 cargo build --release
 node tests/run.mjs
-node tests/wasm.mjs target/release/vant.exe
+node tests/wasm.mjs
 node tests/docs.mjs
 ```
 

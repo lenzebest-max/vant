@@ -202,7 +202,7 @@ Names marked `private` stay inside their file. Add a package from a folder or fr
 
 - `vant check` reports errors without building, in a few milliseconds
 - `vant fix` applies the fixes the compiler is sure about
-- `vant profile` shows where time goes
+- `vant profile` shows where time goes (Windows)
 - `vant memory` counts allocations
 - `vant inspect` lists the largest functions in the program
 - `vant explain E0304` explains an error code

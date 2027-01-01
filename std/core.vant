@@ -1277,22 +1277,7 @@ impl int {
     }
 }
 
-extern "ucrtbase.dll" {
-    fn sin(x: f64) -> f64
-    fn cos(x: f64) -> f64
-    fn tan(x: f64) -> f64
-    fn asin(x: f64) -> f64
-    fn acos(x: f64) -> f64
-    fn atan(x: f64) -> f64
-    fn atan2(y: f64, x: f64) -> f64
-    fn exp(x: f64) -> f64
-    fn log(x: f64) -> f64
-    fn log2(x: f64) -> f64
-    fn log10(x: f64) -> f64
-    fn pow(x: f64, y: f64) -> f64
-    fn fmod(x: f64, y: f64) -> f64
-}
-private fn float_rem(x: f64, y: f64) -> f64 = fmod(x, y)
+private fn float_rem(x: f64, y: f64) -> f64 = os_fmod(x, y)
 
 /// The ratio of a circle's circumference to its diameter.
 const PI: f64 = 3.141592653589793
@@ -1312,20 +1297,20 @@ impl f64 {
     fn min(self, other: f64) -> f64 = if self < other { self } else { other }
     fn max(self, other: f64) -> f64 = if self > other { self } else { other }
     fn clamp(self, low: f64, high: f64) -> f64 = self.max(low).min(high)
-    fn sin(self) -> f64 = sin(self)
-    fn cos(self) -> f64 = cos(self)
-    fn tan(self) -> f64 = tan(self)
-    fn asin(self) -> f64 = asin(self)
-    fn acos(self) -> f64 = acos(self)
-    fn atan(self) -> f64 = atan(self)
+    fn sin(self) -> f64 = os_sin(self)
+    fn cos(self) -> f64 = os_cos(self)
+    fn tan(self) -> f64 = os_tan(self)
+    fn asin(self) -> f64 = os_asin(self)
+    fn acos(self) -> f64 = os_acos(self)
+    fn atan(self) -> f64 = os_atan(self)
     /// The angle of the point (x, self).
-    fn atan2(self, x: f64) -> f64 = atan2(self, x)
-    fn exp(self) -> f64 = exp(self)
+    fn atan2(self, x: f64) -> f64 = os_atan2(self, x)
+    fn exp(self) -> f64 = os_exp(self)
     /// Natural logarithm.
-    fn ln(self) -> f64 = log(self)
-    fn log2(self) -> f64 = log2(self)
-    fn log10(self) -> f64 = log10(self)
-    fn pow(self, exponent: f64) -> f64 = pow(self, exponent)
+    fn ln(self) -> f64 = os_log(self)
+    fn log2(self) -> f64 = os_log2(self)
+    fn log10(self) -> f64 = os_log10(self)
+    fn pow(self, exponent: f64) -> f64 = os_pow(self, exponent)
     fn is_nan(self) -> bool = self != self
     fn is_finite(self) -> bool = self - self == 0.0
     /// The raw bits.
@@ -1489,7 +1474,7 @@ fn rt_digits(v: f64, count: int) -> (int, int) {
     var num = rt_big(m)
     var den = rt_big(1)
     if e > 0 { rt_big_shl(mut num, e) } else { rt_big_shl(mut den, 0 - e) }
-    var p = __floor(log10(v)) as int
+    var p = __floor(os_log10(v)) as int
     if p >= 0 { rt_big_pow10(mut den, p) } else { rt_big_pow10(mut num, 0 - p) }
     if rt_big_less(num, den) {
         rt_big_mul(mut num, 10)

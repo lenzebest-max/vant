@@ -1,0 +1,411 @@
+//  Mathematical functions for systems without a library to take them from.
+//  The methods and coefficients come from FDLIBM:
+//    Copyright (C) 1993 by Sun Microsystems, Inc. All rights reserved.
+//    Permission to use, copy, modify, and distribute this software is freely
+//    granted, provided that this notice is preserved.
+
+/// The digits of 2/pi after the point, 64 bits in each number.
+static os_two_over_pi: Array[int, 20] = [-0x5D067C91B1BBEAD7, -0x3D8A82E0ACB2240, -0x249D6A66C3BC6FBF, -0x1AE9C5421443A9F, -0x48DB91C5BDB22D20, 0x6492EEA09D1921C, -0x1E214E34ED658C2, -0x177DCA0AD144BB7C, -0x16638FD94BA081BF, 0x3991D639835339F4, -0x637BA0744206D7C5, 0x1FF897FFDE05980F, -0x10D0EE74A5F592E1, 0x6D367ECF27CB09B7, 0x4F463F669E5FEA2D, 0x7527BAC7EBE5F17B, 0x3D0739F78A5292EA, 0x6BFB5FB11F8D5D08, 0x56033046FC7B6BAB, -0xF3043DF650BC9E3]
+
+/// `x` without the lower half of its digits.
+fn os_top(x: f64) -> f64 = __from_bits(__bits(x) >> 32 << 32)
+fn os_ushr(x: int, by: int) -> int = (x as u64 >> by) as int
+/// `x` times two to the power of `k`.
+fn os_scale(x: f64, k: int) -> f64 {
+    var (r, n) = (x, k)
+    while n > 1023 {
+        r = r * __from_bits(2046 << 52)
+        n -= 1023
+        if n > 2200 { n = 2200 }
+    }
+    while n < -1022 {
+        // Keep 53 bits until the last step, so that the result is rounded once.
+        r = r * __from_bits(54 << 52)
+        n += 969
+        if n < -2200 { n = -2200 }
+    }
+    r * __from_bits((n + 1023) << 52)
+}
+
+// ---- sine, cosine, tangent ----
+
+/// 64 bits of 2/pi, starting after `skip` bits. Before the point there are only zeros.
+fn os_digits(skip: int) -> int {
+    if skip <= -64 { return 0 }
+    if skip < 0 { return os_ushr(os_two_over_pi[0], 0 - skip) }
+    let i = skip / 64
+    let s = skip % 64
+    if s == 0 { os_two_over_pi[i] } else { os_two_over_pi[i] << s | os_ushr(os_two_over_pi[i + 1], 64 - s) }
+}
+/// The exact product of two numbers as a sum: the rounded product and what is missing.
+fn os_product(a: f64, b: f64) -> (f64, f64) {
+    let p = a * b
+    let (ca, cb) = (a * 134217729.0, b * 134217729.0)
+    let ah = ca - (ca - a)
+    let bh = cb - (cb - b)
+    let (al, bl) = (a - ah, b - bh)
+    (p, al * bl - (p - ah * bh - al * bh - ah * bl))
+}
+/// Take away quarter turns: how many, and the rest as a sum of two numbers.
+fn os_quarter(x: f64) -> (int, f64, f64) {
+    if __fabs(x) < 1000000.0 {
+        let n = (x * 0.6366197723675814).round()
+        let r = x - n * 1.57079632673412561417
+        var w = n * 6.07710050650619224932e-11
+        var y = r - w
+        let e = __bits(x) >> 52 & 2047
+        var left = r
+        if e - (__bits(y) >> 52 & 2047) > 16 {
+            // Most digits cancelled: bring in the next ones.
+            let t = left
+            w = n * 6.07710050630396597660e-11
+            left = t - w
+            w = n * 2.02226624879595063154e-21 - ((t - left) - w)
+            y = left - w
+            if e - (__bits(y) >> 52 & 2047) > 49 {
+                let t2 = left
+                w = n * 2.02226624871116645580e-21
+                left = t2 - w
+                w = n * 8.47842766036889956997e-32 - ((t2 - left) - w)
+                y = left - w
+            }
+        }
+        return (n as int, y, (left - y) - w)
+    }
+    // Large numbers: multiply by exactly those digits of 2/pi that matter.
+    let bits = __bits(x)
+    let m = bits & ((1 << 52) - 1) | 1 << 52
+    let skip = (bits >> 52 & 2047) - 1075 - 2
+    let (d0, d1, d2) = (os_digits(skip), os_digits(skip + 64), os_digits(skip + 128))
+    let high = (__mulhi(d2 as u64, m as u64)) as int
+    let b2 = d2 *% m
+    var b1 = d1 *% m +% high
+    let carry = __ult(b1, high) as int
+    var b0 = d0 *% m +% __mulhi(d1 as u64, m as u64) as int +% carry
+    // The first two bits count quarter turns; the rest is a fraction of one.
+    var n = os_ushr(b0, 62)
+    b0 = b0 << 2 | os_ushr(b1, 62)
+    b1 = b1 << 2 | os_ushr(b2, 62)
+    var sign = 1.0
+    if b0 < 0 {
+        n += 1
+        b0 = ~b0
+        b1 = ~b1
+        sign = -1.0
+    }
+    let z = __clz(b0 | 1)
+    let top = if z == 0 { b0 } else { b0 << z | os_ushr(b1, 64 - z) }
+    let rest = if z == 0 { b1 } else { b1 << z }
+    let one = __from_bits((1023 - 53 - z) << 52)
+    let a = os_ushr(top, 11) as f64 * one
+    let b = os_ushr(top << 53 | os_ushr(rest, 11), 11) as f64 * one * __from_bits((1023 - 53) << 52)
+    let (p, e) = os_product(a, 1.57079632679489655800)
+    let tail = e + a * 6.123233995736766e-17 + b * 1.57079632679489655800
+    let y = p + tail
+    let low = tail - (y - p)
+    if bits < 0 { (0 - n, 0.0 - sign * y, 0.0 - sign * low) } else { (n, sign * y, sign * low) }
+}
+fn os_sin_part(x: f64, y: f64) -> f64 {
+    let z = x * x
+    let v = z * x
+    let r = 8.33333333332248946124e-03 + z * (-1.98412698298579493134e-04 + z * (2.75573137070700676789e-06 + z * (-2.50507602534068634195e-08 + z * 1.58969099521155010221e-10)))
+    x - ((z * (0.5 * y - v * r) - y) + v * 1.66666666666666324348e-01)
+}
+fn os_cos_part(x: f64, y: f64) -> f64 {
+    let z = x * x
+    let r = z * (4.16666666666666019037e-02 + z * (-1.38888888888741095749e-03 + z * (2.48015872894767294178e-05 + z * (-2.75573143513906633035e-07 + z * (2.08757232129817482790e-09 + z * -1.13596475577881948265e-11)))))
+    let half = 0.5 * z
+    let w = 1.0 - half
+    w + ((1.0 - w - half) + (z * r - x * y))
+}
+fn os_sin(x: f64) -> f64 {
+    let a = __fabs(x)
+    if not (a < f64.infinity) { return f64.nan }
+    if a < 0.785398 { return if a < 7.450580596923828e-09 { x } else { os_sin_part(x, 0.0) } }
+    let (n, y, low) = os_quarter(x)
+    let r = if n & 1 == 0 { os_sin_part(y, low) } else { os_cos_part(y, low) }
+    if n & 2 == 0 { r } else { 0.0 - r }
+}
+fn os_cos(x: f64) -> f64 {
+    let a = __fabs(x)
+    if not (a < f64.infinity) { return f64.nan }
+    if a < 0.785398 { return os_cos_part(x, 0.0) }
+    let (n, y, low) = os_quarter(x)
+    let r = if n & 1 == 0 { os_cos_part(y, low) } else { os_sin_part(y, low) }
+    if (n + 1) & 2 == 0 { r } else { 0.0 - r }
+}
+/// Tangent of x + y, or -1/tangent when `turned`.
+fn os_tan_part(at: f64, rest: f64, turned: bool) -> f64 {
+    var (x, y) = (at, rest)
+    let big = __fabs(x) >= 0.67434
+    let negative = x < 0.0
+    if big {
+        if negative {
+            x = 0.0 - x
+            y = 0.0 - y
+        }
+        x = (7.85398163397448278999e-01 - x) + (3.06161699786838301793e-17 - y)
+        y = 0.0
+    }
+    let z = x * x
+    let w = z * z
+    var r = 1.33333333333201242699e-01 + w * (2.18694882948595424599e-02 + w * (3.59207910759131235356e-03 + w * (5.88041240820264096874e-04 + w * (7.81794442939557092300e-05 + w * -1.85586374855275456654e-05))))
+    let v = z * (5.39682539762260521377e-02 + w * (8.86323982359930005737e-03 + w * (1.45620945432529025516e-03 + w * (2.46463134818469906812e-04 + w * (7.14072491382608190305e-05 + w * 2.590730518636337e-5)))))
+    let s = z * x
+    r = y + z * (s * (r + v) + y)
+    r = r + 3.33333333333334091986e-01 * s
+    let t = x + r
+    if big {
+        let k = if turned { -1.0 } else { 1.0 }
+        let q = k - 2.0 * (x - (t * t / (t + k) - r))
+        return if negative { 0.0 - q } else { q }
+    }
+    if not turned { return t }
+    let t0 = os_top(t)
+    let v2 = r - (t0 - x)
+    let a = -1.0 / t
+    let a0 = os_top(a)
+    a0 + a * (1.0 + a0 * t0 + a0 * v2)
+}
+fn os_tan(x: f64) -> f64 {
+    let a = __fabs(x)
+    if not (a < f64.infinity) { return f64.nan }
+    if a < 0.785398 { return if a < 7.450580596923828e-09 { x } else { os_tan_part(x, 0.0, false) } }
+    let (n, y, low) = os_quarter(x)
+    os_tan_part(y, low, n & 1 != 0)
+}
+
+// ---- inverse functions ----
+
+fn os_atan(x: f64) -> f64 {
+    let a = __fabs(x)
+    if a != a { return x }
+    if a >= 73786976294838206464.0 { return if x > 0.0 { 1.57079632679489655800 } else { -1.57079632679489655800 } }
+    if a < 7.450580596923828e-09 { return x }
+    var (v, high, low) = (a, 0.0, 0.0)
+    if a >= 2.4375 { (v, high, low) = (-1.0 / a, 1.57079632679489655800, 6.12323399573676603587e-17) }
+    else if a >= 1.1875 { (v, high, low) = ((a - 1.5) / (1.0 + 1.5 * a), 9.82793723247329054082e-01, 1.39033110312309984516e-17) }
+    else if a >= 0.6875 { (v, high, low) = ((a - 1.0) / (a + 1.0), 7.85398163397448278999e-01, 3.06161699786838301793e-17) }
+    else if a >= 0.4375 { (v, high, low) = ((2.0 * a - 1.0) / (2.0 + a), 4.63647609000806093515e-01, 2.26987774529616870924e-17) }
+    let z = v * v
+    let w = z * z
+    let s1 = z * (3.33333333333329318027e-01 + w * (1.42857142725034663711e-01 + w * (9.09088713343650656196e-02 + w * (6.66107313738753120669e-02 + w * (4.97687799461593236017e-02 + w * 1.62858201153657823623e-02)))))
+    let s2 = w * (-1.99999999998764832476e-01 + w * (-1.11111104054623557880e-01 + w * (-7.69187620504482999495e-02 + w * (-5.83357013379057348645e-02 + w * -3.65315727442169155270e-02))))
+    let r = if high == 0.0 { v - v * (s1 + s2) } else { high - ((v * (s1 + s2) - low) - v) }
+    if x < 0.0 { 0.0 - r } else { r }
+}
+fn os_atan2(y: f64, x: f64) -> f64 {
+    if x != x or y != y { return f64.nan }
+    let (up, left) = (__bits(y) >= 0, __bits(x) < 0)
+    let (ax, ay) = (__fabs(x), __fabs(y))
+    let r = if ay == 0.0 { 0.0 } else if ax == 0.0 { 1.57079632679489655800 } else if ax == f64.infinity { if ay == f64.infinity { 7.85398163397448278999e-01 } else { 0.0 } } else if ay == f64.infinity { 1.57079632679489655800 } else if left and ax > ay * 1.8446744073709552e19 { 0.0 } else { os_atan(ay / ax) }
+    let whole = if left { 3.14159265358979311600 - (r - 1.2246467991473531772e-16) } else { r }
+    if up { whole } else { -1.0 * whole }
+}
+fn os_arc(z: f64) -> f64 {
+    let p = z * (1.66666666666666657415e-01 + z * (-3.25565818622400915405e-01 + z * (2.01212532134862925881e-01 + z * (-4.00555345006794114027e-02 + z * (7.91534994289814532176e-04 + z * 3.47933107596021167570e-05)))))
+    let q = 1.0 + z * (-2.40339491173441421878 + z * (2.02094576023350569471 + z * (-6.88283971605453293030e-01 + z * 7.70381505559019352791e-02)))
+    p / q
+}
+fn os_asin(x: f64) -> f64 {
+    let a = __fabs(x)
+    if not (a <= 1.0) { return f64.nan }
+    if a < 7.450580596923828e-09 { return x }
+    if a < 0.5 { return x + x * os_arc(x * x) }
+    let z = (1.0 - a) * 0.5
+    let s = __sqrt(z)
+    let r = os_arc(z)
+    var out = 0.0
+    if a >= 0.975 { out = 1.57079632679489655800 - (2.0 * (s + s * r) - 6.12323399573676603587e-17) }
+    else {
+        let f = os_top(s)
+        let c = (z - f * f) / (s + f)
+        out = 7.85398163397448278999e-01 - (2.0 * s * r - (6.12323399573676603587e-17 - 2.0 * c) - (7.85398163397448278999e-01 - 2.0 * f))
+    }
+    if x < 0.0 { 0.0 - out } else { out }
+}
+fn os_acos(x: f64) -> f64 {
+    let a = __fabs(x)
+    if not (a <= 1.0) { return f64.nan }
+    if x == 1.0 { return 0.0 }
+    if x == -1.0 { return 3.14159265358979311600 }
+    if a < 0.5 { return 1.57079632679489655800 - (x - (6.12323399573676603587e-17 - x * os_arc(x * x))) }
+    if x < 0.0 {
+        let z = (1.0 + x) * 0.5
+        let s = __sqrt(z)
+        return 2.0 * (1.57079632679489655800 - (s + (os_arc(z) * s - 6.12323399573676603587e-17)))
+    }
+    let z = (1.0 - x) * 0.5
+    let s = __sqrt(z)
+    let f = os_top(s)
+    let c = (z - f * f) / (s + f)
+    2.0 * (f + (os_arc(z) * s + c))
+}
+
+// ---- powers and logarithms ----
+
+fn os_exp(x: f64) -> f64 {
+    if x != x { return x }
+    if x > 709.782712893384 { return f64.infinity }
+    if x < -745.1332191019411 { return 0.0 }
+    let a = __fabs(x)
+    if a < 3.725290298461914e-09 { return 1.0 + x }
+    var (high, low, k) = (x, 0.0, 0)
+    if a > 0.34657359027997264 {
+        k = (x * 1.44269504088896338700).round() as int
+        high = x - k as f64 * 6.93147180369123816490e-01
+        low = k as f64 * 1.90821492927058770002e-10
+    }
+    let r = high - low
+    let t = r * r
+    let c = r - t * (1.66666666666666019037e-01 + t * (-2.77777777770155933842e-03 + t * (6.61375632143793436117e-05 + t * (-1.65339022054652515390e-06 + t * 4.13813679705723846039e-08))))
+    let y = if k == 0 { 1.0 - (r * c / (c - 2.0) - r) } else { 1.0 - ((low - r * c / (2.0 - c)) - high) }
+    os_scale(y, k)
+}
+/// Split a positive number into 2^k times (1 + f), with 1 + f near 1.
+fn os_split(x: f64) -> (int, f64) {
+    var (v, k) = (x, 0)
+    if x < 2.2250738585072014e-308 {
+        v = x * 18014398509481984.0
+        k = -54
+    }
+    let b = __bits(v)
+    let m = b & ((1 << 52) - 1)
+    k += (b >> 52) - 1023
+    // Above the square root of two, count one power more.
+    if m >= 0x6A09E667F3BCD { (k + 1, __from_bits(m | 1022 << 52) - 1.0) } else { (k, __from_bits(m | 1023 << 52) - 1.0) }
+}
+fn os_log_part(f: f64) -> f64 {
+    let s = f / (2.0 + f)
+    let z = s * s
+    let w = z * z
+    let t1 = w * (3.999999999940941908e-01 + w * (2.222219843214978396e-01 + w * 1.531383769920937332e-01))
+    let t2 = z * (6.666666666666735130e-01 + w * (2.857142874366239149e-01 + w * (1.818357216161805012e-01 + w * 1.479819860510658591e-01)))
+    s * (0.5 * f * f + (t1 + t2))
+}
+fn os_log_special(x: f64) -> f64 = if x == 0.0 { 0.0 - f64.infinity } else if x == f64.infinity { x } else { f64.nan }
+fn os_log(x: f64) -> f64 {
+    if not (x > 0.0 and x < f64.infinity) { return os_log_special(x) }
+    let (k, f) = os_split(x)
+    let n = k as f64
+    n * 6.93147180369123816490e-01 - ((0.5 * f * f - (os_log_part(f) + n * 1.90821492927058770002e-10)) - f)
+}
+fn os_log2(x: f64) -> f64 {
+    if not (x > 0.0 and x < f64.infinity) { return os_log_special(x) }
+    let (k, f) = os_split(x)
+    let half = 0.5 * f * f
+    let high = os_top(f - half)
+    let low = (f - high) - half + os_log_part(f)
+    let a = high * 1.44269504072144627571
+    let b = (low + high) * 1.67517131648865118353e-10 + low * 1.44269504072144627571
+    let w = k as f64 + a
+    b + ((k as f64 - w) + a) + w
+}
+fn os_log10(x: f64) -> f64 {
+    if not (x > 0.0 and x < f64.infinity) { return os_log_special(x) }
+    let (k, f) = os_split(x)
+    let half = 0.5 * f * f
+    let high = os_top(f - half)
+    let low = (f - high) - half + os_log_part(f)
+    let n = k as f64 * 3.01029995663611771306e-01
+    let a = high * 4.34294481878168880939e-01
+    let b = k as f64 * 3.69423907715893078616e-13 + (low + high) * 2.50829467116452752298e-11 + low * 4.34294481878168880939e-01
+    let w = n + a
+    b + ((n - w) + a) + w
+}
+fn os_pow(x: f64, y: f64) -> f64 {
+    if y == 0.0 or x == 1.0 { return 1.0 }
+    if x != x or y != y { return f64.nan }
+    let a = __fabs(x)
+    let whole = __fabs(y) >= 9007199254740992.0 or __floor(y) == y
+    let odd = whole and __fabs(y) < 9007199254740992.0 and y as int & 1 == 1
+    if __fabs(y) == f64.infinity { return if a == 1.0 { 1.0 } else if (a > 1.0) == (y > 0.0) { f64.infinity } else { 0.0 } }
+    let sign = if __bits(x) < 0 and odd { -1.0 } else { 1.0 }
+    if a == 0.0 or a == f64.infinity { return sign * if (a == 0.0) == (y > 0.0) { 0.0 } else { f64.infinity } }
+    if x < 0.0 and not whole { return f64.nan }
+    if y == 1.0 { return x }
+    if y == 2.0 { return x * x }
+    if y == 0.5 { return __sqrt(x) }
+    if y == -1.0 { return 1.0 / x }
+    if __fabs(y) > 1.8446744073709552e19 { return if a == 1.0 { sign } else if (a > 1.0) == (y > 0.0) { sign * f64.infinity } else { sign * 0.0 } }
+    // The logarithm to base two, as a sum t1 + t2 with extra digits.
+    var (v, n) = (a, 0)
+    if a < 2.2250738585072014e-308 {
+        v = a * 9007199254740992.0
+        n = -53
+    }
+    let b = __bits(v)
+    n += (b >> 52) - 1023
+    let m = b & ((1 << 52) - 1)
+    var (bp, dp_high, dp_low) = (1.0, 0.0, 0.0)
+    v = __from_bits(m | 1023 << 52)
+    if m >> 32 > 0xBB67A {
+        n += 1
+        v = v * 0.5
+    } else if m >> 32 > 0x3988E { (bp, dp_high, dp_low) = (1.5, 5.84962487220764160156e-01, 1.35003920212974897128e-08) }
+    let u = v - bp
+    let i = 1.0 / (v + bp)
+    let s = u * i
+    let s_high = os_top(s)
+    let t_high = os_top(v + bp)
+    let t_low = v - (t_high - bp)
+    let s_low = i * ((u - s_high * t_high) - s_high * t_low)
+    var s2 = s * s
+    var r = s2 * s2 * (5.99999999999994648725e-01 + s2 * (4.28571428578550184252e-01 + s2 * (3.33333329818377432918e-01 + s2 * (2.72728123808534006489e-01 + s2 * (2.30660745775561754067e-01 + s2 * 2.06975017800338417784e-01)))))
+    r += s_low * (s_high + s)
+    s2 = s_high * s_high
+    let h3 = os_top(3.0 + s2 + r)
+    let l3 = r - ((h3 - 3.0) - s2)
+    let u2 = s_high * h3
+    let v2 = s_low * h3 + l3 * s
+    let p_high = os_top(u2 + v2)
+    let p_low = v2 - (p_high - u2)
+    let z_high = 9.61796700954437255859e-01 * p_high
+    let z_low = -7.02846165095275826516e-09 * p_high + p_low * 9.61796693925975554329e-01 + dp_low
+    let k = n as f64
+    let t1 = os_top(z_high + z_low + dp_high + k)
+    let t2 = z_low - (((t1 - k) - dp_high) - z_high)
+    // Multiply by y and raise two to the result.
+    let y1 = os_top(y)
+    let low = (y - y1) * t1 + y * t2
+    let high = y1 * t1
+    let z = low + high
+    if z > 1100.0 { return sign * f64.infinity }
+    if z < -1100.0 { return sign * 0.0 }
+    let q = z.round()
+    let whole_part = high - q
+    let t = os_top(low + whole_part)
+    let uu = t * 6.93147182464599609375e-01
+    let vv = (low - (t - whole_part)) * 6.93147180559945286227e-01 + t * -1.90465429995776804525e-09
+    let zz = uu + vv
+    let w = vv - (zz - uu)
+    let tt = zz * zz
+    let c = zz - tt * (1.66666666666666019037e-01 + tt * (-2.77777777770155933842e-03 + tt * (6.61375632143793436117e-05 + tt * (-1.65339022054652515390e-06 + tt * 4.13813679705723846039e-08))))
+    let rr = zz * c / (c - 2.0) - (w + zz * w)
+    sign * os_scale(1.0 - (rr - zz), q as int)
+}
+/// The remainder of a division, exact, with the sign of `x`.
+fn os_fmod(x: f64, y: f64) -> f64 {
+    let (ax, ay) = (__fabs(x), __fabs(y))
+    if not (ax < f64.infinity) or ay != ay or ay == 0.0 { return f64.nan }
+    if ax < ay { return x }
+    let (ex, ey) = ((__bits(ax) >> 52).max(1), (__bits(ay) >> 52).max(1))
+    let low = (1 << 52) - 1
+    var mx = __bits(ax) & low | if __bits(ax) >> 52 == 0 { 0 } else { 1 << 52 }
+    let my = __bits(ay) & low | if __bits(ay) >> 52 == 0 { 0 } else { 1 << 52 }
+    var left = ex - ey
+    mx = mx % my
+    while left > 0 and mx != 0 {
+        let step = left.min(10)
+        mx = (mx << step) % my
+        left -= step
+    }
+    // `mx` counts units of the last digit of y.
+    var r = 0.0
+    if mx != 0 {
+        let shift = (__clz(mx) - 11).min(ey - 1)
+        mx = mx << shift
+        r = __from_bits(if mx >> 52 == 0 { mx } else { (ey - shift) << 52 | mx & low })
+    }
+    if __bits(x) < 0 { -1.0 * r } else { r }
+}

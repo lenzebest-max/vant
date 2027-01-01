@@ -1,6 +1,6 @@
 // Runs tests/run programs as WebAssembly under node.
 import { readdirSync, readFileSync } from 'fs'; import { execFileSync } from 'child_process'; import path from 'path'
-const root = path.resolve(import.meta.dirname, '..'), vant = path.resolve(process.argv[2] ?? path.join(root, 'target/release/vant.exe')); let bad = 0, n = 0
+const root = path.resolve(import.meta.dirname, '..'), vant = path.resolve(process.argv[2] ?? path.join(root, 'target/release/vant' + (process.platform === 'win32' ? '.exe' : ''))); let bad = 0, n = 0
 for (const p of ['tests/run', 'site/samples'].flatMap(d => readdirSync(path.join(root, d)).map(f => path.join(root, d, f))).filter(f => f.endsWith('.vant') && f.includes(process.argv[3] ?? ''))) {
   const f = path.basename(p), src = readFileSync(p, 'utf8'); if (src.includes('//native') || src.includes('//exit') || !src.includes('//=') && !process.argv[3]) continue
   const out = path.join(root, 'tests/scratch/out', f + '.wasm'); let got = '', err = ''

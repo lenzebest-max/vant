@@ -1,0 +1,176 @@
+//  TCP connections.
+
+private fn why(what: str) -> Error {
+    let code = os_last
+    Error("{what}: {if code == 111 { "connection refused" } else if code == 110 or code == 11 { "timed out" } else if code == 98 { "the port is in use" } else if code == 101 or code == 113 { "the network cannot be reached" } else { "network error {code}" }}", code)
+}
+
+/// An open connection. It closes when it goes out of scope.
+struct Connection { handle: int }
+/// A program that waits for connections.
+struct Listener { handle: int }
+
+// An IPv4 address is a number with the first part in its lowest byte.
+private fn numbers(text: str) -> int? {
+    let parts = text.split(".")
+    if parts.len != 4 { return none }
+    var r = 0
+    for i, p in parts {
+        if p.len == 0 or p.len > 3 { return none }
+        let n = int.parse(p) else { return none }
+        if n < 0 or n > 255 { return none }
+        r = r | n << i * 8
+    }
+    .some(r)
+}
+private fn file(path: str) -> str {
+    let f = os_open(path, 0)
+    if f < 0 { return "" }
+    var text = ""
+    while true {
+        text.reserve(text.len + 4096)
+        let n = os_file_read(f, text.ptr as int + text.len, 4096)
+        if n <= 0 { break }
+        text.len += n
+    }
+    os_close(f)
+    text
+}
+/// The addresses of a host: written as numbers, from /etc/hosts, or from a name server.
+private fn lookup(host: str) -> List[int] {
+    if let n = numbers(host) { return [n] }
+    let name = host.lower()
+    for line in file("/etc/hosts").lines() {
+        let words = line[..line.find("#") ?? line.len].words()
+        for i in 1..words.len { if words[i].lower() == name { if let n = numbers(words[0]) { return [n] } } }
+    }
+    if name == "localhost" { return [0x0100007F] }
+    let question = ask(name) else { return [] }
+    var servers: List[int] = []
+    for line in file("/etc/resolv.conf").lines() {
+        let words = line.words()
+        if words.len >= 2 and words[0] == "nameserver" { if let n = numbers(words[1]) { servers.push(n) } }
+    }
+    if servers.len == 0 { servers.push(0x0100007F) }
+    for _ in 0..2 { for s in servers { if let found = query(s, question) { return found } } }
+    []
+}
+/// The question for the address of a name, or `none` if the name cannot be one.
+private fn ask(name: str) -> str? {
+    let id = os_nanos() >> 4 ^ os_wall()
+    var q = ""
+    for b in [id & 255, id >> 8 & 255, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0] { q.append_byte(b as u8) }
+    let plain = if name.ends_with(".") { name[..name.len - 1].copy() } else { name.copy() }
+    if plain.len > 250 { return none }
+    for part in plain.split(".") {
+        if part.len == 0 or part.len > 63 { return none }
+        q.append_byte(part.len as u8)
+        q.append(part)
+    }
+    for b in [0, 0, 1, 0, 1] { q.append_byte(b as u8) }
+    .some(q)
+}
+private fn query(server: int, question: str) -> List[int]? {
+    let s = os_note(__syscall(41, 2, 0x80002, 0))
+    if s < 0 { return none }
+    let c = Connection(handle: s)
+    c.timeout(3000)
+    var address: Array[int, 2] = [2 | 53 << 24 | server << 32, 0]
+    // Connected, so that answers from anywhere else are dropped.
+    if __syscall(42, s, __addr(address), 16) < 0 or __syscall(44, s, question.ptr as int, question.len, 0x4000, 0, 0) < 0 { return none }
+    while true {
+        var r = ""
+        r.reserve(2048)
+        let n = __syscall(45, s, r.ptr as int, 2048, 0, 0, 0)
+        if n < 0 { return none }
+        r.len = n
+        if n >= 12 and r[0] == question[0] and r[1] == question[1] and r[2] & 128 != 0 { return answers(r, question.len) }
+    }
+    none
+}
+/// The addresses in an answer; its records start after the repeated question.
+private fn answers(r: str, start: int) -> List[int]? {
+    let problem = r[3] & 15
+    if problem == 3 { return .some([]) }
+    if problem != 0 { return none }
+    var found: List[int] = []
+    var at = start
+    for _ in 0..r[6] as int * 256 + r[7] as int {
+        // Skip the name: parts with their length, or a reference to an earlier one.
+        while at < r.len and r[at] != 0 and r[at] < 192 { at += r[at] as int + 1 }
+        if at >= r.len { break }
+        at += if r[at] >= 192 { 2 } else { 1 }
+        if at + 10 > r.len { break }
+        let size = r[at + 8] as int * 256 + r[at + 9] as int
+        if r[at] == 0 and r[at + 1] == 1 and size == 4 and at + 14 <= r.len { found.push(r[at + 10] as int | r[at + 11] as int << 8 | r[at + 12] as int << 16 | r[at + 13] as int << 24) }
+        at += 10 + size
+    }
+    .some(found)
+}
+
+/// Connect to a server.
+fn open(host: str, port: int) -> Connection! {
+    if port < 1 or port > 65535 { fail "{port} is not a port" }
+    let list = lookup(host)
+    if list.len == 0 { fail "{host}: the address was not found" }
+    for a in list {
+        let s = os_note(__syscall(41, 2, 0x80001, 0))
+        if s < 0 { break }
+        let c = Connection(handle: s)
+        var address: Array[int, 2] = [2 | (port & 255) << 24 | (port >> 8) << 16 | a << 32, 0]
+        if os_note(__syscall(42, s, __addr(address), 16)) == 0 { return c }
+    }
+    fail why("{host}:{port}")
+}
+/// Wait for connections from this computer. With `public`, from other computers too.
+fn serve(port: int, public: bool = false) -> Listener! {
+    let s = os_note(__syscall(41, 2, 0x80001, 0))
+    if s < 0 { fail why("port {port}") }
+    let l = Listener(handle: s)
+    var yes: i32 = 1
+    __syscall(54, s, 1, 2, __addr(yes), 4)
+    let host = if public { 0 } else { 0x0100007F }
+    var address: Array[int, 2] = [2 | (port & 255) << 24 | (port >> 8) << 16 | host << 32, 0]
+    if os_note(__syscall(49, s, __addr(address), 16)) != 0 or os_note(__syscall(50, s, 128)) != 0 { fail why("port {port}") }
+    l
+}
+impl Listener {
+    /// Wait for the next connection.
+    fn next_connection(self) -> Connection! {
+        while true {
+            let s = os_note(__syscall(288, self.handle, 0, 0, 0x80000))
+            if s >= 0 { return Connection(handle: s) }
+            if s != -4 { break }
+        }
+        fail why("accept")
+    }
+    fn drop(mut self) { os_close(self.handle) }
+    fn copy(self) -> Listener { panic("a listener cannot be copied") }
+}
+impl Connection {
+    /// Read what has arrived, up to `max` bytes. Empty text means the other side closed.
+    fn read(self, max: int = 65536) -> str! {
+        var text = ""
+        text.reserve(max)
+        let n = os_file_read(self.handle, text.ptr as int, max)
+        if n < 0 { fail why("read") }
+        text.len = n
+        text
+    }
+    fn write(self, text: str) -> ()! {
+        var at = 0
+        while at < text.len {
+            let n = os_note(__syscall(44, self.handle, text.ptr as int + at, text.len - at, 0x4000, 0, 0))
+            if n == -4 { continue }
+            if n <= 0 { fail why("write") }
+            at += n
+        }
+    }
+    /// Give up reading after this many milliseconds.
+    fn timeout(self, ms: int) {
+        var t: Array[int, 2] = [ms / 1000, ms % 1000 * 1000]
+        __syscall(54, self.handle, 1, 20, __addr(t), 16)
+    }
+    fn drop(mut self) { os_close(self.handle) }
+    fn copy(self) -> Connection { panic("a connection cannot be copied") }
+}

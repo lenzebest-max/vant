@@ -1,0 +1,80 @@
+//  Other programs and the environment.
+
+/// What a finished program printed, and its exit code.
+struct Output {
+    code: int
+    text: str
+}
+/// Environment variable, if set.
+fn env(name: str) -> str? = os_env(name)
+
+/// Texts as the system wants them: a list of addresses that ends with zero.
+private fn addresses(texts: List[str]) -> List[int] {
+    var r: List[int] = []
+    for t in texts { r.push(t.ptr as int) }
+    r.push(0)
+    r
+}
+/// Run a program without a shell, wait for it, and collect everything it prints.
+fn run(program: str, args: List[str] = [], dir: str = "") -> Output! {
+    flush()
+    // Prepare everything first: the new process may only make system calls before it starts the program.
+    var texts = [os_c(program)]
+    for a in args { texts.push(os_c(a)) }
+    let given = addresses(texts)
+    let settings = os_parts("/proc/self/environ").map(|e| os_c(e))
+    let around = addresses(settings)
+    var places: List[str] = []
+    if program.find("/") != none { places.push(os_c(program)) } else { for p in (env("PATH") ?? "/usr/local/bin:/usr/bin:/bin").split(":") { places.push(os_c("{if p.len == 0 { "." } else { p.copy() }}/{program}")) } }
+    let folder = os_c(dir)
+    // Two pipes: what the program prints, and why it could not start.
+    var out: Array[i32, 2] = [0, 0]
+    var why: Array[i32, 2] = [0, 0]
+    if os_note(__syscall(293, __addr(out), 0x80000)) < 0 { fail os_error("pipe") }
+    if os_note(__syscall(293, __addr(why), 0x80000)) < 0 {
+        os_close(out[0] as int)
+        os_close(out[1] as int)
+        fail os_error("pipe")
+    }
+    let id = os_note(__syscall(57))
+    if id == 0 {
+        __syscall(33, out[1] as int, 1)
+        __syscall(33, out[1] as int, 2)
+        var problem = if dir.len > 0 { __syscall(80, folder.ptr as int) } else { 0 }
+        if problem == 0 {
+            problem = -2
+            for p in places {
+                let r = __syscall(59, p.ptr as int, given.ptr as int, around.ptr as int)
+                if r != -2 and r != -20 { problem = r }
+            }
+        }
+        __syscall(1, why[1] as int, __addr(problem), 8)
+        __syscall(231, 127)
+    }
+    os_close(out[1] as int)
+    os_close(why[1] as int)
+    if id < 0 {
+        os_close(out[0] as int)
+        os_close(why[0] as int)
+        fail os_error(program)
+    }
+    var text = ""
+    while true {
+        text.reserve(text.len + 4096)
+        let n = os_file_read(out[0] as int, text.ptr as int + text.len, text.cap - text.len)
+        if n <= 0 { break }
+        text.len += n
+    }
+    var problem = 0
+    let failed = os_file_read(why[0] as int, __addr(problem), 8) == 8
+    os_close(out[0] as int)
+    os_close(why[0] as int)
+    var status: u32 = 0
+    while __syscall(61, id, __addr(status), 0, 0) == -4 {}
+    if failed {
+        os_note(problem)
+        fail os_error(program)
+    }
+    let s = status as int
+    Output(code: if s & 127 == 0 { s >> 8 & 255 } else { 128 + (s & 127) }, text: text)
+}

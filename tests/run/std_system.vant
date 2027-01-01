@@ -9,7 +9,7 @@ fn work(n: int) -> int {
     a
 }
 fn main() -> ()! {
-    let dir = fs.join(process.env("TEMP") ?? ".", "vant-test-dir")
+    let dir = fs.join(process.env("TEMP") ?? "/tmp", "vant-test-dir")
     fs.make_dir(fs.join(dir, "sub/deep"))?
     let p = fs.join(dir, "a.txt")
     fs.write(p, "one\n")?
@@ -23,8 +23,10 @@ fn main() -> ()! {
     fs.remove_dir(fs.join(dir, "sub"))?
     fs.remove_dir(dir)?
     print("{fs.exists(dir)}")
-    let o = process.run("cmd", ["/c", "echo hi & exit 3"])?
+    let windows = process.env("SystemRoot") != none
+    let o = if windows { process.run("cmd", ["/c", "echo hi & exit 3"])? } else { process.run("sh", ["-c", "echo hi; exit 3"])? }
     print("{o.code} {o.text.trim()}")
+    print("{process.run("no-such-program-here").is_ok()}")
     let xs = [1000, 2000, 3000, 4000, 5000, 6000, 7000, 8000]
     print("{thread.map(xs, |x| work(x)) == xs.map(|x| work(x))}")
     let c = thread.counter(0)
@@ -41,6 +43,7 @@ fn main() -> ()! {
 //= false
 //= false
 //= 3 hi
+//= false
 //= true
 //= 49995000
 //= n9n9n9n9n9n9n9n9n9 9

@@ -1,6 +1,6 @@
 // Talks to `vant mcp` and `vant lsp` the way a client does. usage: node tests/servers.mjs VANT
 import { spawn } from 'child_process'; import { mkdirSync, writeFileSync } from 'fs'; import path from 'path'; import { pathToFileURL } from 'url'
-const root = path.resolve(import.meta.dirname, '..'), vant = path.resolve(process.argv[2] ?? path.join(root, 'target/release/vant.exe'))
+const root = path.resolve(import.meta.dirname, '..'), vant = path.resolve(process.argv[2] ?? path.join(root, 'target/release/vant' + (process.platform === 'win32' ? '.exe' : '')))
 const dir = path.join(root, 'tests/scratch/servers'); mkdirSync(dir, { recursive: true })
 const good = 'fn double(n: int) -> int = n * 2\n\nfn main() {\n    print(double(4))\n}\n\ntest "double" { assert double(2) == 4 }\n', broken = 'fn main() {\n    let n = 1\n    n += 1\n    print(n)\n}\n'
 writeFileSync(path.join(dir, 'good.vant'), good); writeFileSync(path.join(dir, 'broken.vant'), broken)

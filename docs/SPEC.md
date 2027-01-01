@@ -1,6 +1,6 @@
 # Language reference
 
-This describes Vant 0.1 as the compiler implements it. The [guide](GUIDE.md) is easier to start with.
+This describes Vant 0.2 as the compiler implements it. The [guide](GUIDE.md) is easier to start with.
 
 ## Source text
 

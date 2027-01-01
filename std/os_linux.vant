@@ -1,0 +1,269 @@
+//  Linux services, by system calls. There is no C library underneath.
+
+extern "start" {
+    // Written in assembly, see compiler/src/linux/start.s.
+    fn vant_thread(flags: int, stack: int, id: int, code: int, data: int, local: int) -> int
+    fn vant_local() -> int
+}
+
+static os_last: int = 0
+static os_in: str = ""
+static os_in_at: int = 0
+
+/// Remember why a call failed, and return its result.
+fn os_note(r: int) -> int {
+    if r < 0 and r > -4096 { os_last = 0 - r }
+    r
+}
+/// A path with the zero byte at its end that the system expects.
+fn os_c(s: str) -> str {
+    var r = ""
+    r.reserve(s.len + 1)
+    r.append(s)
+    r.append_byte(0)
+    r
+}
+
+/// Is the output a terminal?
+fn os_init() -> bool {
+    var data: Array[int, 16] = [0 repeat 16]
+    __syscall(16, 1, 0x5401, __addr(data)) == 0
+}
+fn os_exit(code: int) { __syscall(231, code & 255) }
+fn os_map(size: int) -> int {
+    let p = __syscall(9, 0, size, 3, 0x22, -1, 0)
+    if p < 0 and p > -4096 { os_no_memory() }
+    p
+}
+fn os_no_memory() {
+    let text = "out of memory\n"
+    os_write(2, text.ptr as int, text.len)
+    os_exit(102)
+}
+fn os_pages(size: int) -> int = os_map(size)
+fn os_alloc(size: int) -> int = os_map(size)
+fn os_alloc_zero(size: int) -> int = os_map(size)
+fn os_realloc(p: int, old: int, size: int) -> int {
+    let q = __syscall(25, p, old, size, 1)
+    if q < 0 and q > -4096 { os_no_memory() }
+    q
+}
+fn os_free(p: int, size: int) { __syscall(11, p, size) }
+
+fn os_write(stream: int, data: int, count: int) {
+    var at = 0
+    while at < count {
+        let n = __syscall(1, stream, data + at, count - at)
+        if n < 0 and n != -4 { return }
+        if n > 0 { at += n }
+    }
+}
+fn os_read_byte() -> int {
+    if os_in_at >= os_in.len {
+        os_in.reserve(65536)
+        os_in.len = os_file_read(0, os_in.ptr as int, 65536)
+        os_in_at = 0
+        if os_in.len <= 0 {
+            os_in.len = 0
+            return -1
+        }
+    }
+    os_in_at += 1
+    os_in[os_in_at - 1] as int
+}
+fn os_clock(which: int) -> int {
+    var t: Array[int, 2] = [0, 0]
+    __syscall(228, which, __addr(t))
+    t[0] * 1000000000 + t[1]
+}
+fn os_nanos() -> int = os_clock(1)
+/// Nanoseconds since 1970.
+fn os_wall() -> int = os_clock(0)
+fn os_yield() { __syscall(24) }
+fn os_sleep(ms: int) {
+    var t: Array[int, 2] = [ms / 1000, ms % 1000 * 1000000]
+    // A signal may end the pause early; the rest is written back.
+    while __syscall(35, __addr(t), __addr(t)) == -4 {}
+}
+
+/// The parts of a file whose parts end in a zero byte.
+fn os_parts(path: str) -> List[str] {
+    var r: List[str] = []
+    let f = os_open(path, 0)
+    if f < 0 { return r }
+    var text = ""
+    while true {
+        text.reserve(text.len + 65536)
+        let n = os_file_read(f, text.ptr as int + text.len, 65536)
+        if n <= 0 { break }
+        text.len += n
+    }
+    os_close(f)
+    var from = 0
+    for i in 0..text.len {
+        if text[i] == 0 {
+            r.push(text[from..i].copy())
+            from = i + 1
+        }
+    }
+    r
+}
+fn os_args() -> List[str] = os_parts("/proc/self/cmdline")
+fn os_env(name: str) -> str? {
+    for e in os_parts("/proc/self/environ") {
+        if e.len > name.len and e[name.len] == '=' and e.starts_with(name) { return .some(e[name.len + 1..].copy()) }
+    }
+    none
+}
+
+fn os_error(what: str) -> Error {
+    let code = os_last
+    let why = if code == 2 { "not found" } else if code == 1 or code == 13 { "access denied" } else if code == 16 or code == 26 { "in use by another program" } else if code == 17 { "already exists" } else if code == 20 { "not a folder" } else if code == 21 { "it is a folder" } else if code == 39 { "the folder is not empty" } else { "system error {code}" }
+    Error("{what}: {why}", code)
+}
+
+// Files. A negative handle means failure.
+fn os_open(path: str, mode: int) -> int {
+    let name = os_c(path)
+    // Close-on-exec, and for writing: create, then truncate or append.
+    let flags = 0x80000 | if mode == 0 { 0 } else if mode == 1 { 0x241 } else { 0x441 }
+    os_note(__syscall(2, name.ptr as int, flags, 438))
+}
+/// Size and kind from a `stat` call: (size, mode), or (-1, 0).
+fn os_stat(call: int, what: int) -> (int, int) {
+    var data: Array[int, 18] = [0 repeat 18]
+    if os_note(__syscall(call, what, __addr(data))) < 0 { return (-1, 0) }
+    (data[6], data[3] & 0xFFFFFFFF)
+}
+fn os_file_size(file: int) -> int = os_stat(5, file).0
+fn os_file_read(file: int, data: int, count: int) -> int {
+    while true {
+        let n = os_note(__syscall(0, file, data, count))
+        if n != -4 { return if n < 0 { -1 } else { n } }
+    }
+    -1
+}
+fn os_file_write(file: int, data: int, count: int) -> int {
+    while true {
+        let n = os_note(__syscall(1, file, data, count))
+        if n != -4 { return if n < 0 { -1 } else { n } }
+    }
+    -1
+}
+fn os_close(file: int) { __syscall(3, file) }
+fn os_exists(path: str) -> int {
+    let name = os_c(path)
+    let (size, mode) = os_stat(4, name.ptr as int)
+    if size < 0 { 0 } else if mode & 0xF000 == 0x4000 { 2 } else { 1 }
+}
+fn os_make_dir(path: str) -> bool {
+    let name = os_c(path)
+    os_note(__syscall(83, name.ptr as int, 511)) == 0
+}
+fn os_remove(path: str, dir: bool) -> bool {
+    let name = os_c(path)
+    os_note(__syscall(if dir { 84 } else { 87 }, name.ptr as int)) == 0
+}
+fn os_rename(from: str, to: str) -> bool {
+    let a = os_c(from)
+    let b = os_c(to)
+    os_note(__syscall(82, a.ptr as int, b.ptr as int)) == 0
+}
+fn os_list_dir(path: str) -> List[str]! {
+    let name = os_c(if path.len == 0 { "." } else { path.copy() })
+    let f = os_note(__syscall(2, name.ptr as int, 0x90000, 0))
+    if f < 0 { fail os_error(path) }
+    var data: List[u8] = [0 repeat 32768]
+    var r: List[str] = []
+    while true {
+        let n = os_note(__syscall(217, f, data.ptr as int, 32768))
+        if n < 0 {
+            os_close(f)
+            fail os_error(path)
+        }
+        if n == 0 { break }
+        var at = 0
+        while at < n {
+            var entry = ""
+            var i = at + 19
+            while data[i] != 0 {
+                entry.append_byte(data[i])
+                i += 1
+            }
+            if entry != "." and entry != ".." { r.push(entry) }
+            at += data[at + 16] as int + data[at + 17] as int * 256
+        }
+    }
+    os_close(f)
+    r.sort()
+    r
+}
+
+// Threads. Each has a small area of its own: its address, its allocator, and its number.
+static os_main_area: Array[int, 2] = [0, 0]
+const OS_STACK: int = 8388608
+
+fn os_cores() -> int {
+    var set: Array[int, 16] = [0 repeat 16]
+    __syscall(204, 0, 128, __addr(set))
+    var n = 0
+    for i in 0..16 { n += __popcnt(set[i]) }
+    n.max(1)
+}
+fn os_thread_heap() -> int {
+    let h = ((vant_local() + 8) as Ptr[int]).load(0)
+    if h != 0 { h } else { __addr(rt_heap0) }
+}
+fn os_threads_on() {
+    if rt_threads != 0 { return }
+    os_main_area[0] = __addr(os_main_area)
+    __syscall(158, 0x1002, __addr(os_main_area))
+    rt_threads = 1
+}
+/// Start a thread that runs `code(data)`, with its own stack and allocator state.
+fn os_thread_start(code: int, data: int) -> int {
+    let base = __syscall(9, 0, OS_STACK, 3, 0x24022, -1, 0)
+    if base < 0 and base > -4096 { os_no_memory() }
+    // The lowest page stays locked, so that a stack overflow stops the program.
+    __syscall(10, base, 4096, 0)
+    let area = base + OS_STACK - 64
+    (area as Ptr[int]).store(0, area)
+    if vant_thread(0x3D0F00, area, area + 16, code, data, area) < 0 {
+        let text = "cannot start a thread\n"
+        os_write(2, text.ptr as int, text.len)
+        os_exit(102)
+    }
+    base
+}
+static os_heaps: int = 0
+/// Give the thread an allocator: one that a finished thread left behind, or a new one.
+fn os_thread_init() {
+    rt_acquire()
+    var h = os_heaps
+    if h != 0 { os_heaps = (h as Ptr[int]).load(0) }
+    rt_release()
+    if h == 0 {
+        h = os_pages(65536)
+        (h as Ptr[Heap]).at(0).chunk = 65536
+    } else {
+        (h as Ptr[int]).store(0, 0)
+    }
+    (vant_local() as Ptr[int]).store(1, h)
+}
+fn os_thread_done() {
+    let h = (vant_local() as Ptr[int]).load(1)
+    rt_acquire()
+    (h as Ptr[int]).store(0, os_heaps)
+    os_heaps = h
+    rt_release()
+}
+fn os_join(handle: int) {
+    // The system clears the number when the thread has ended, and wakes us.
+    let id = handle + OS_STACK - 48
+    while true {
+        let n = __atomic_load(id) & 0xFFFFFFFF
+        if n == 0 { break }
+        __syscall(202, id, 0, n, 0)
+    }
+    __syscall(11, handle, OS_STACK)
+}

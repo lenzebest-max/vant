@@ -1,0 +1,62 @@
+//native
+// A server and a client in one program, over the computer's own network.
+import std.http
+import std.net
+import std.thread
+fn answer(r: http.Request) -> http.Response {
+    match r.path {
+        "/old" => http.Response(status: 302)
+        "/echo" => http.Response(body: "{r.method} {r.body} {r.query.get("q") ?? "-"}", kind: "text/echo")
+        _ => http.Response(status: 404, body: "no such page")
+    }
+}
+/// Answer a few requests, then stop.
+fn server(port: int) -> ()! {
+    let l = net.serve(port)?
+    for i in 0..5 {
+        let c = l.next_connection()?
+        c.timeout(5000)
+        let r = http.read_request(c)?
+        if r.path == "/old" { c.write("HTTP/1.1 302 Found\r\nLocation: /echo?q=moved\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")? }
+        else if r.path == "/parts" { c.write("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n4\r\nsig\n\r\nA\r\nnal flags!\r\n0\r\n\r\n")? }
+        else {
+            let a = answer(r)
+            c.write("HTTP/1.1 {a.status} X\r\nContent-Type: {a.kind}\r\nContent-Length: {a.body.len}\r\nConnection: close\r\n\r\n{a.body}")?
+        }
+    }
+}
+fn client(port: int) -> str! {
+    let at = "http://127.0.0.1:{port}"
+    var out = ""
+    // The server may need a moment to start.
+    var first = http.get("{at}/echo?q=a+b%21")
+    for _ in 0..50 {
+        if first.is_ok() { break }
+        first = http.get("{at}/echo?q=a+b%21")
+    }
+    let a = first?
+    out.append("{a.status} {a.kind} {a.body}\n")
+    let b = http.post("{at}/echo", "hello")?
+    out.append("{b.status} {b.body}\n")
+    let c = http.get("{at}/old")?
+    out.append("{c.status} {c.body}\n")
+    let d = http.get("{at}/parts")?
+    out.append("{d.status} {d.body}")
+    out
+}
+fn main() {
+    let port = 47913
+    let r = thread.map([0, 1], |i| if i == 0 { if let .err(e) = server(port) { "server: {e}" } else { "server done" } } else { client(port) ?? "client failed" })
+    print(r[1])
+    print(r[0])
+    print("{net.open("127.0.0.1", 47914).is_ok()} {net.open("no-such-host.invalid", 80).is_ok()}")
+    print("{http.get("http://127.0.0.1/\r\nX: y").is_ok()}")
+}
+//= 200 text/echo GET  a b!
+//= 200 POST hello -
+//= 200 GET  moved
+//= 200 sig
+//= nal flags!
+//= server done
+//= false false
+//= false

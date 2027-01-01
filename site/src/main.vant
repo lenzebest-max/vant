@@ -232,14 +232,14 @@ fn front(size: str) -> str! {
         <div class="show">{flag_mark('k')}<dl class="kit">
         <dt>vant run</dt><dd>build and start a program</dd><dt>vant test</dt><dd>run tests, also after one crashes</dd><dt>vant fix</dt><dd>apply the fixes the compiler suggests</dd><dt>vant fmt</dt><dd>one layout for all code</dd><dt>vant profile</dt><dd>find the slow functions</dd><dt>vant memory</dt><dd>count every allocation</dd><dt>vant inspect</dt><dd>see what makes a program big</dd><dt>vant add</dt><dd>use a package from a folder or from Git</dd><dt>vant doc</dt><dd>read the library without a browser</dd>
         </dl></div></section>
-        <section class="part" id="status"><div class="say"><h2>How far along it is</h2><p>Version 0.1 is young. It is good for command-line tools, experiments and learning. Do not build your company on it yet.</p><p>The <a href="limitations.html">full list of limits</a> is kept up to date.</p></div>
+        <section class="part" id="status"><div class="say"><h2>How far along it is</h2><p>Version 0.2 is young. It is good for command-line tools, experiments and learning. Do not build your company on it yet.</p><p>The <a href="limitations.html">full list of limits</a> is kept up to date.</p></div>
         <div class="show">{flag_mark('h')}<div class="scroll"><table class="facts left"><tbody>
-        <tr><th>Works today</th><td>Everything on this page, on Windows x64. WebAssembly output. The standard library for files, JSON, time, threads, HTTP, processes, regular expressions and checksums.</td></tr>
-        <tr><th>Not there yet</th><td>Async functions, channels, trait objects, computing at compile time, source-level debugging, a macOS version, and a Linux library.</td></tr>
+        <tr><th>Works today</th><td>Everything on this page, on 64-bit Windows and Linux, except the profiler, which needs Windows. WebAssembly output. The standard library for files, JSON, time, threads, HTTP, processes, regular expressions and checksums.</td></tr>
+        <tr><th>Not there yet</th><td>Async functions, channels, trait objects, computing at compile time, source-level debugging, HTTPS on Linux, and a macOS version.</td></tr>
         <tr><th>Planned</th><td>A compiler written in Vant, and Phantom, a small browser engine for agents written in Vant.</td></tr>
         </tbody></table></div></div></section>
-        <section class="part last" id="get"><div class="say"><h2>Download</h2><p>Vant runs on 64-bit Windows. Unpack the download and put <code>vant.exe</code> on your path. Or build it from source with Rust.</p><p>Fast builds work right away. For optimized programs Vant also uses LLVM, and <code>vant doctor</code> tells you how to get it.</p></div>
-        <div class="show">{flag_mark('d')}<p class="go"><a class="button" href="{REPO}/releases/latest">Download for Windows</a><a class="button plain" href="guide.html">Read the guide</a></p>
+        <section class="part last" id="get"><div class="say"><h2>Download</h2><p>Vant runs on 64-bit Windows and Linux. Unpack the download and put the program on your path. Or build it from source with Rust.</p><p>Fast builds work right away. For optimized programs Vant also uses LLVM, and <code>vant doctor</code> tells you how to get it.</p></div>
+        <div class="show">{flag_mark('d')}<p class="go"><a class="button" href="{REPO}/releases/latest">Download for Windows or Linux</a><a class="button plain" href="guide.html">Read the guide</a></p>
         <div class="sample"><pre class="code"><code>cargo install --git {REPO} vantc
 
         vant new hello

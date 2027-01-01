@@ -4,17 +4,27 @@ on:
   pull_request:
 permissions: { contents: read }
 jobs:
-  windows:
-    runs-on: windows-latest
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, vant: target/release/vant.exe }
+          - { os: ubuntu-latest, vant: target/release/vant }
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     defaults: { run: { shell: bash } }
+    env: { VANT: "${{ matrix.vant }}" }
     steps:
       - uses: actions/checkout@v4
       - run: rustup toolchain install stable --profile minimal --component llvm-tools && rustup default stable
       - run: cargo build --release
-      - run: node tests/run.mjs --vant target/release/vant.exe --profile dev
-      - run: node tests/run.mjs --vant target/release/vant.exe --profile release
-      - run: node tests/wasm.mjs target/release/vant.exe
-      - run: node tests/docs.mjs target/release/vant.exe
-      - run: node tests/servers.mjs target/release/vant.exe
-      - run: node tests/robust.mjs target/release/vant.exe 300
+      - run: $VANT doctor
+      - run: node tests/run.mjs --vant $VANT --profile dev
+      - run: node tests/run.mjs --vant $VANT --profile release
+      - run: node tests/wasm.mjs $VANT
+      - run: node tests/docs.mjs $VANT
+      - run: node tests/servers.mjs $VANT
+      - run: node tests/robust.mjs $VANT 300
+      - run: node tests/math.mjs $VANT
+        if: runner.os == 'Windows'
