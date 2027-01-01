@@ -12,7 +12,7 @@ pub fn std_source(n: &str) -> Option<&'static str> { STD.iter().find(|s| s.0 == 
 
 pub struct Loaded { pub ck: Ck, pub user: Vec<u32> }
 /// `read` maps a module path such as `geo.shapes` to (file name, text).
-pub fn load(main_path: &str, main: String, target: Target, read: &dyn Fn(&str) -> Option<(String, String)>) -> Loaded {
+pub fn load(main_path: &str, main: String, target: Target, extra: Vec<(String, String, String)>, read: &dyn Fn(&str) -> Option<(String, String)>) -> Loaded {
     let mut src = Sources::default();
     let mut mods: Vec<(String, u32, bool, bool, Vec<Item>)> = vec![];
     let mut diags = vec![];
@@ -28,7 +28,8 @@ pub fn load(main_path: &str, main: String, target: Target, read: &dyn Fn(&str) -
     let os = match target { Target::Windows => "os_windows", Target::Linux => "os_linux", Target::Wasm => "os_wasm" };
     for n in ["core", os] { add(&mut src, n, format!("std/{n}.vant"), std_source(n).unwrap_or("").into(), true, true); }
     let mut todo = add(&mut src, "main", main_path.into(), main, false, false);
-    let mut seen: HashSet<String> = HashSet::new();
+    let mut seen: HashSet<String> = extra.iter().map(|e| e.0.clone()).collect();
+    for (m, p, t) in extra { todo.extend(add(&mut src, &m, p, t, false, false)) }
     while let Some(m) = todo.pop() {
         if !seen.insert(m.clone()) { continue }
         if let Some(s) = m.strip_prefix("std.") { if let Some(t) = std_source(s) { todo.extend(add(&mut src, &m, format!("std/{s}.vant"), t.into(), true, false)) } continue }

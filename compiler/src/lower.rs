@@ -762,6 +762,7 @@ impl<'c> Lw<'c> {
     fn intrin(&mut self, n: &str, a: &[TE], t: Ty, e: &TE) -> E {
         let v = self.ck.layout(e.ty).s;
         match n {
+            "profiling" => E::I(V::I8, self.opts.memprof as i64),
             "size_of" => int(self.ck.layout(t).size as i64),
             "addr" => { let x = self.addr(&a[0]); self.ptr(&x) }
             "view" => { let x = self.addr(&a[0]); self.load(v.unwrap(), &x, 0) }

@@ -8,7 +8,7 @@ fn main() {
     let c = f(1, 2) //! E0204
     let d = nothing //! E0201
     let p = Pt(x: 1) //! E0204
-    print("{p.z}") //! E0203
+    print("{Pt(1, 2).z}") //! E0203
     let l = Light.green
     match l { //! E0206
         .red => print("r")
