@@ -176,10 +176,12 @@ fn command(a: &Args) -> Result<(), String> {
     let first = a.pos.first().map(|s| s.as_str());
     let open = |all: bool| -> Result<(Unit, Loaded), String> { let u = unit(first)?; let l = u.load(target(a), all, None)?; Ok((u, l)) };
     match a.cmd.as_str() {
-        "new" => { let n = first.ok_or("usage: vant new NAME")?; let d = Path::new(n); project::create(d, &d.file_name().unwrap_or_default().to_string_lossy(), a.has("lib"))?; println!("created {n}\n  cd {n}\n  vant run"); }
+        "new" => { let n = first.ok_or("usage: vant new NAME")?; let d = Path::new(n); project::create(d, &d.file_name().unwrap_or_default().to_string_lossy(), a.has("lib"))?; println!("created {n}\n  cd {n}\n  vant {}", if a.has("lib") { "test" } else { "run" }); }
         "init" => { let d = std::env::current_dir().map_err(|e| e.to_string())?; project::create(&d, &d.file_name().unwrap_or_default().to_string_lossy(), a.has("lib"))?; println!("created vant.toml") }
         "check" | "lint" => {
-            let t0 = Instant::now(); let (_, l) = open(true)?; let json = a.has("json");
+            let t0 = Instant::now(); let (_, mut l) = open(true)?; let json = a.has("json");
+            // Constants are computed while generating code.
+            if !l.failed() { l.lower(Opts { checks: true, tests: false, wasm: false, memprof: false }); }
             let bad = show(&l, json);
             if bad { exit(1) }
             if !json { println!("no errors ({} files, {:.0} ms)", l.ck.src.files.iter().filter(|f| !f.is_std).count(), t0.elapsed().as_secs_f64() * 1000.0) }

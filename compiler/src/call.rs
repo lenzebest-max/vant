@@ -38,6 +38,10 @@ impl Ck {
                     let Some((params, ret)) = self.callable(ty) else { self.drain(args); if ty == ERR { return TE::new(TK::Err, ERR, s) } return self.fail(Diag::new("E0202", f.span, format!("`{n}` is not a function"))) };
                     if params.len() != args.len() { self.drain(args); return self.fail(Diag::new("E0204", s, format!("`{n}` takes {} argument{}, found {}", params.len(), if params.len() == 1 { "" } else { "s" }, args.len()))) }
                     let a = self.infer(&params, args.iter().map(Src::Arg).collect(), &mut Subst::default(), ret, want, &mut vec![]);
+                    let from = self.cx.locals[l as usize].closure;
+                    if matches!(&*ty.k(), TyK::Closure(c) if !self.closures[*c as usize].sync) && self.cx.closures.iter().rev().take_while(|c| **c + 1 != from).any(|c| self.closures[*c as usize].sync) {
+                        self.err(Diag::new("E0307", f.span, "this function may change things, so it cannot be called from a closure that only reads").note("declare the parameter as `sync fn(...)`"));
+                    }
                     return TE::new(TK::Call(Callee::Value(Box::new(TE::new(TK::Local(l), ty, f.span))), a, false), ret, s);
                 }
                 if let Some(Def::Fn(f2)) = self.lookup(n, self.cx.module) { return self.call_fn(f2, None, args, want, s, f.span, Subst::default()) }

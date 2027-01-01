@@ -1,0 +1,16 @@
+import std.thread
+
+fn is_prime(n: int) -> bool {
+    var d = 2
+    while d * d <= n {
+        if n % d == 0 { return false }
+        d += 1
+    }
+    n > 1
+}
+
+fn main() {
+    let found = thread.map((0..20000), |n| is_prime(n))
+    print(found.filter(|yes| yes).len)
+}
+//= 2262

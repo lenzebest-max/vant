@@ -1,0 +1,11 @@
+import std.json
+
+fn main() -> ()! {
+    let text = r#"{"ship": "Vasa", "year": 1628, "masts": ["fore", "main", "mizzen"]}"#
+    let data = json.parse(text)?
+
+    print("{data.get("ship").as_text()!} sailed in {data.get("year").as_int()!}")
+    for i, mast in data.get("masts").items() { print("{i + 1}. {mast}") }
+
+    print(data.pretty())
+}

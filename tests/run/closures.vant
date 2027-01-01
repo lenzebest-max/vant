@@ -1,0 +1,31 @@
+fn twice(f: fn(int) -> int, x: int) -> int = f(f(x))
+fn label(names: List[str], i: int) -> str {
+    let quote = |s: str| "<{s}>"
+    let pick = |k: int| quote(names[k])
+    pick(i) + pick(i + 1)
+}
+fn visit(xs: List[int], f: fn(int)) { for x in xs { f(x) } }
+fn main() {
+    let base = 10
+    let add = |x: int| x + base
+    print("{add(1)} {twice(add, 1)} {[1, 2].map(add)} {[3, 4].map(|x| add(x) * 2)}")
+    print(label(["a", "b", "c"], 1))
+    for i in 0..3 {
+        let scaled = |x: int| x * i
+        write("{scaled(5)} ")
+    }
+    print("")
+    let even = |x: int| {
+        if x % 2 == 0 { return true }
+        false
+    }
+    print("{(0..6).filter(even)}")
+    var total = 0
+    visit([1, 2, 3], |x| { total += x })
+    print(total)
+}
+//= 11 21 [11, 12] [26, 28]
+//= <b><c>
+//= 0 5 10 
+//= [0, 2, 4]
+//= 6

@@ -1,0 +1,19 @@
+fn escape(cr: f64, ci: f64) -> int {
+    var (r, i) = (0.0, 0.0)
+    for n in 0..80 {
+        if r * r + i * i > 4.0 { return n }
+        (r, i) = (r * r - i * i + cr, 2.0 * r * i + ci)
+    }
+    80
+}
+
+fn main() {
+    let shades = " .:-=+*#%@"
+    for y in 0..24 {
+        for x in 0..68 {
+            let n = escape(x as f64 / 22.0 - 2.2, y as f64 / 10.0 - 1.2)
+            write("{shades[n * 9 / 80] as char}")
+        }
+        print("")
+    }
+}

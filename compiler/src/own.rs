@@ -143,7 +143,7 @@ impl<'a> Own<'a> {
         if self.quiet { return }
         self.pos += 1;
         self.decl.entry(l).or_insert(self.pos);
-        if matches!(self.locals[l as usize].kind, LK::Alias | LK::View | LK::MutRef) { self.srcs.entry(l).or_default().extend(paths) }
+        if matches!(self.locals[l as usize].kind, LK::Alias | LK::View | LK::MutRef) || matches!(&*self.locals[l as usize].ty.k(), crate::types::TyK::Closure(_)) { self.srcs.entry(l).or_default().extend(paths) }
     }
     fn bind_pat(&mut self, p: &TPat, paths: &[Path]) { let g = self.pos; self.bind_part(p, paths, g) }
     fn bind_part(&mut self, p: &TPat, paths: &[Path], g: u32) {

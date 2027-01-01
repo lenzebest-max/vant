@@ -1,0 +1,28 @@
+const MORSE: List[str] = [
+    ".-", "-...", "-.-.", "-..", ".", "..-.", "--.", "....", "..", ".---", "-.-", ".-..", "--",
+    "-.", "---", ".--.", "--.-", ".-.", "...", "-", "..-", "...-", ".--", "-..-", "-.--", "--..",
+]
+
+fn signal(text: str) -> str {
+    var out: List[str] = []
+    for c in text.lower() {
+        if c >= 'a' and c <= 'z' { out.push(MORSE[c as int - 'a' as int].copy()) }
+        else if c == ' ' { out.push("/") }
+    }
+    out.join(" ")
+}
+
+fn read(code: str) -> str {
+    var out = ""
+    for part in code.split(" ") {
+        if part == "/" { out.append(" ") }
+        for i, m in MORSE { if m == part { out.append_char(('a' as int + i) as char) } }
+    }
+    out
+}
+
+fn main() {
+    let sent = signal("all hands on deck")
+    print(sent)
+    print(read(sent))
+}

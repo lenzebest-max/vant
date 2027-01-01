@@ -1,0 +1,12 @@
+fn main() {
+    let xs = [1, 2, 3]
+    var i = 2
+    i += 1
+    print("before")
+    print("{xs[i]}")
+}
+//= print("{xs[i]}")
+}
+//= before
+//exit 101
+//stderr index 3 is out of range for length 3

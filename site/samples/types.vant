@@ -1,0 +1,17 @@
+struct Ship {
+    name: str
+    length: f64
+    crew: int = 12
+}
+
+fn main() {
+    let ship = Ship("Vasa", 69.0, crew: 145)
+    let knots = [9, 11, 7]
+    let best = knots.max()          // int?
+    print("{ship.name} carries {ship.crew}")
+    print("top speed: {best ?? 0} knots")
+    print(ship)
+}
+//= Vasa carries 145
+//= top speed: 11 knots
+//= Ship(name: "Vasa", length: 69.0, crew: 145)

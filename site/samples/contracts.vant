@@ -1,0 +1,18 @@
+fn share(total: int, people: int) -> int
+    requires people > 0
+    ensures result * people <= total
+{
+    total / people
+}
+
+test "shares are rounded down" {
+    assert share(10, 3) == 3
+    assert share(0, 4) == 0
+}
+
+fn main() {
+    print(share(10, 3))
+    print(share(10, 0))     // stops here and says why
+}
+//= 3
+//exit

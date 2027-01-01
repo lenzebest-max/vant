@@ -1,0 +1,29 @@
+trait Scored {
+    fn score(self) -> int
+    fn label(self) -> str = "{self.score()} points"
+}
+
+struct Player { wins: int }
+struct Team { players: List[Player] }
+
+impl Scored for Player {
+    fn score(self) -> int = self.wins * 3
+}
+impl Scored for Team {
+    fn score(self) -> int = self.players.map(|p| p.score()).sum()
+}
+
+fn best[T: Scored](items: List[T]) -> str {
+    var top = 0
+    for i, item in items {
+        if item.score() > items[top].score() { top = i }
+    }
+    items[top].label()
+}
+
+fn main() {
+    print(best([Player(2), Player(5), Player(1)]))
+    print(best([Team([Player(1), Player(1)])]))
+}
+//= 15 points
+//= 6 points

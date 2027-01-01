@@ -1,0 +1,16 @@
+fn main() {
+    let text = "the sea the sky the ship"
+
+    var counts: Map[str, int] = [:]
+    for word in text.words() { counts[word] += 1 }
+    for word, n in counts { print("{word:<5}{"#".repeat(n)}") }
+
+    let squares = (1..=5).map(|n| n * n)
+    let odd = squares.filter(|n| n % 2 == 1)
+    print("{odd} adds up to {odd.sum()}")
+}
+//= the  ###
+//= sea  #
+//= sky  #
+//= ship #
+//= [1, 9, 25] adds up to 35

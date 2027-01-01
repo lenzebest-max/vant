@@ -62,6 +62,7 @@ impl Ck {
             let s = e.span; e = TE::new(TK::Deref(Box::new(e)), t, s);
             if self.is_copy(t) { return e }
         }
+        if matches!(&*e.ty.k(), TyK::Closure(_)) { return self.e(Diag::new("E0211", e.span, "a closure can be called or passed to a function, but not stored or returned").note("declare a named `fn` instead")) }
         if !e.ty.has_ref() && self.is_copy(e.ty) { return e }
         if let TK::Local(l) = e.k {
             let lo = &self.cx.locals[l as usize];
@@ -99,7 +100,7 @@ impl Ck {
             TK::Local(l) => {
                 let lo = self.cx.locals[*l as usize].clone();
                 if lo.closure != self.cx.closures.last().map_or(0, |c| c + 1) {
-                    if let Some(c) = self.cx.closures.iter().rev().take_while(|c| **c + 1 != lo.closure).find(|c| self.closures[**c as usize].sync) { let _ = c; self.err(Diag::new("E0307", span, format!("this closure may run on several threads at once, so it cannot change `{}`", lo.name))); return }
+                    if let Some(c) = self.cx.closures.iter().rev().take_while(|c| **c + 1 != lo.closure).find(|c| self.closures[**c as usize].sync) { let _ = c; self.err(Diag::new("E0307", span, format!("this closure may only read its surroundings, so it cannot change `{}`", lo.name))); return }
                 }
                 if lo.kind == LK::MutRef || lo.mutable && matches!(lo.kind, LK::Owned | LK::OwnedRef) { return }
                 let n = &lo.name;
@@ -365,7 +366,11 @@ impl Ck {
             PK::Bind(n) => {
                 if t.ty == UNIT && !n.starts_with('_') && self.cx.subst.0.is_empty() { self.err(Diag::new("E0202", init.span, "this expression has no value to bind")) }
                 if t.ty == NEVER { return TS::Expr(t) }
-                if matches!(&*t.ty.k(), TyK::Closure(_)) { self.err(Diag::new("E0211", init.span, "closures are passed directly to functions; they cannot be stored in variables yet").note("declare a named `fn` instead")) }
+                if matches!(&*t.ty.k(), TyK::Closure(_)) {
+                    if mutable { self.err(Diag::new("E0211", init.span, "a variable that holds a closure cannot change; use `let`")) }
+                    let l = self.local(n, t.ty, false, LK::Owned, pat.span);
+                    return TS::Let(l, t);
+                }
                 // Binding a whole variable moves it; binding a part of one, or a view, borrows it.
                 let t = if matches!(t.k, TK::Local(_)) && !n.starts_with("$b") && !t.ty.has_ref() { match self.cx.locals[if let TK::Local(l) = t.k { l as usize } else { 0 }].kind { LK::Owned | LK::OwnedRef => self.own(t), _ => t } } else { t };
                 let t = if self.borrowed(&t) && !self.is_copy(t.ty) || t.is_place() && !self.is_copy(t.ty) { t } else if t.ty.has_ref() { t } else { self.own(t) };
@@ -721,6 +726,7 @@ impl Ck {
                 let (Some(k), Some(val)) = (k, val) else { return self.e(Diag::new("E0205", s, "the type of this empty map is not known").note("annotate it: `var m: Map[str, int] = [:]`")) };
                 let ty = mk(TyK::Adt(self.l_map, vec![k, val]));
                 let init = self.construct(ty, &[], s);
+                if out.is_empty() { return init }
                 self.cx.scopes.push(vec![]);
                 let l = self.local("$m", ty, true, LK::Owned, s);
                 let mut st = vec![TS::Let(l, init)];
@@ -1013,12 +1019,21 @@ impl Ck {
         if self.find_method(b.ty, n).is_some() { return self.e(Diag::new("E0203", fs, format!("`{n}` is a method; call it with `()`")).fix("call it", vec![(fs.tail(), "()".into())])) }
         let mut d = Diag::new("E0203", fs, format!("`{t}` has no field `{n}`"));
         if self.as_opt(b.ty).is_some() || self.as_res(b.ty).is_some() { d = d.note("unwrap it first with `?`, `??`, `!` or `if let`") }
-        else if matches!(n, "length" | "size" | "count") { d = d.fix("use `len`", vec![(fs, "len".into())]) }
+        else if matches!(n, "length" | "lenght" | "size" | "count") { d = d.fix("use `len`", vec![(fs, "len".into())]) }
         else if let Some((a, _)) = b.ty.adt() { if let AdtKind::Struct(f) = &self.adts[a as usize].kind { let c = closest(n, f.iter().map(|f| f.name.as_str())); let l = f.iter().map(|f| f.name.clone()).collect::<Vec<_>>().join(", "); d = match c { Some(c) => d.fix(format!("use `{c}`"), vec![(fs, c)]), None => d.note(format!("the fields are {l}")) } } }
         self.e(d)
     }
     fn closure(&mut self, ps: &[(String, Span, Option<TypeExpr>)], b: &Expr, want: Ex, s: Span) -> TE {
-        let Some(TyK::Fn { sync, params, ret }) = want.ty().map(|t| (*t.k()).clone()) else { return self.e(Diag::new("E0205", s, "a closure can only be written where a function is expected")) };
+        let (sync, params, ret) = match want.ty().map(|t| (*t.k()).clone()) {
+            Some(TyK::Fn { sync, params, ret }) => (sync, params, ret),
+            // `let f = |x: int| ...`: a local helper. It may read its surroundings but not change them.
+            None => {
+                let mut v = vec![];
+                for (n, sp, t) in ps { match t { Some(t) => v.push((Conv::Borrow, self.ty(t))), None => return self.e(Diag::new("E0205", *sp, format!("the type of `{n}` is not known here")).fix(format!("write `{n}: int`, or the type you need"), vec![])) } }
+                (true, v, mk(TyK::Param(0)))
+            }
+            _ => return self.e(Diag::new("E0205", s, "a closure can only be written where a function is expected")),
+        };
         if params.len() != ps.len() { return self.e(Diag::new("E0204", s, format!("this closure takes {} parameter{}, but {} are expected", ps.len(), if ps.len() == 1 { "" } else { "s" }, params.len()))) }
         let cid = self.closures.len() as u32;
         self.closures.push(ClosureInfo { owner: self.cx.inst, params: vec![], body: None, ret: UNIT, sync, convs: params.iter().map(|p| p.0).collect(), tys: vec![], span: s });

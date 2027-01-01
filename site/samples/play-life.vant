@@ -1,0 +1,51 @@
+// Conway's Game of Life on a small wrapping sea.
+struct World {
+    width: int
+    height: int
+    cells: List[bool]
+}
+
+impl World {
+    fn at(self, x: int, y: int) -> bool {
+        self.cells[y.modulo(self.height) * self.width + x.modulo(self.width)]
+    }
+    fn neighbours(self, x: int, y: int) -> int {
+        var n = 0
+        for dy in -1..=1 {
+            for dx in -1..=1 {
+                if (dx != 0 or dy != 0) and self.at(x + dx, y + dy) { n += 1 }
+            }
+        }
+        n
+    }
+    fn next(self) -> World {
+        var cells: List[bool] = []
+        for y in 0..self.height {
+            for x in 0..self.width {
+                let n = self.neighbours(x, y)
+                cells.push(n == 3 or n == 2 and self.at(x, y))
+            }
+        }
+        World(self.width, self.height, cells)
+    }
+    fn show(self) -> str {
+        var out = ""
+        for i, alive in self.cells {
+            out.append(if alive { "O " } else { ". " })
+            if i % self.width == self.width - 1 { out.append("\n") }
+        }
+        out
+    }
+}
+
+fn main() {
+    var world = World(12, 7, [false repeat 84])
+    for (x, y) in [(1, 0), (2, 1), (0, 2), (1, 2), (2, 2)] {
+        world.cells[y * 12 + x] = true
+    }
+    for step in 0..3 {
+        print("step {step * 4}")
+        print(world)
+        for _ in 0..4 { world = world.next() }
+    }
+}

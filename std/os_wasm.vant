@@ -63,3 +63,9 @@ fn os_args() -> List[str] = ["program"]
 fn os_env(name: str) -> str? = none
 fn os_cores() -> int = 1
 fn os_thread_heap() -> int = __addr(rt_heap0)
+// A page has one thread, so parallel work runs on it directly.
+fn os_threads_on() {}
+fn os_thread_init() {}
+fn os_thread_done() {}
+fn os_thread_start(code: int, env: int) -> int = 0
+fn os_join(handle: int) {}

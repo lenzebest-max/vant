@@ -1,0 +1,9 @@
+// This program has three mistakes. Run it and read what the compiler says.
+fn greet(name: str) -> str = "Ahoy, {name}!"
+
+fn main() {
+    let crew = ["Nina", "Bo"]
+    crew.push("Alexander")
+    print(greet(crew))
+    print(crew.lenght)
+}

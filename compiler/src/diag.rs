@@ -131,5 +131,5 @@ pub const EXPLAIN: &[(&str, &str)] = &[
     ("E0304", "The value is changed or moved while a view of it is still in use. Finish using the view first, or copy it."),
     ("E0305", "A function may only return a view of its parameters. This view points at a value that is destroyed when the function returns."),
     ("E0306", "A `mut` argument must be the only access to that value during the call."),
-    ("E0307", "A closure that runs on several threads may not change captured variables. Return values instead, for example with `parallel_map`."),
+    ("E0307", "A closure that runs on several threads, or that is kept in a variable, may not change captured variables. Return values instead, for example with `thread.map`."),
 ];

@@ -1,0 +1,19 @@
+import std.thread
+struct Keep { n: int }
+fn apply(f: fn(int), x: int) {
+    f(x)
+    thread.each(3, |i| f(i)) //! E0307
+}
+fn main() {
+    var n = 1
+    let bump = |x: int| { n += x } //! E0307
+    bump(1)
+    var xs = [1]
+    let last = |i: int| xs[i]
+    xs.push(2) //! E0304
+    print(last(0))
+    let f = |x: int| x
+    let fs = [f] //! E0211
+    let g = |x| x //! E0205
+    apply(|x| print(x), 1)
+}

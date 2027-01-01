@@ -1,0 +1,19 @@
+fn count(words: List[str]) -> int = words.len
+
+fn add(mut words: List[str], word: str) {
+    words.push(word.copy())
+}
+
+fn finish(own words: List[str]) -> str {
+    words.join(" ")
+}
+
+fn main() {
+    var words = ["all", "hands"]
+    add(mut words, "on deck")       // may change it
+    print(count(words))             // only reads it
+    print(finish(words))            // takes it
+    // Using `words` here would be a compile error.
+}
+//= 3
+//= all hands on deck

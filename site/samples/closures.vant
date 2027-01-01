@@ -1,0 +1,18 @@
+fn apply(times: int, f: fn(int)) {
+    for i in 0..times { f(i) }
+}
+
+fn main() {
+    let scale = 10
+    let grow = |x: int| x * scale
+
+    var total = 0
+    apply(4, |i| { total += grow(i) })
+    print(total)
+
+    var names = ["Nina", "Bo", "Alexander"]
+    names.sort_by(|a, b| a.len < b.len)
+    print(names)
+}
+//= 60
+//= ["Bo", "Nina", "Alexander"]

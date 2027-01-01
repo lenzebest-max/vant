@@ -1,0 +1,26 @@
+enum Shape {
+    circle(radius: f64)
+    rect(width: f64, height: f64)
+    line
+}
+
+impl Shape {
+    fn area(self) -> f64 {
+        match self {
+            .circle(r) => 3.14159 * r * r
+            .rect(w, h) if w == h => w * w
+            .rect(w, h) => w * h
+            .line => 0.0
+        }
+    }
+}
+
+fn main() {
+    let shapes = [Shape.circle(2.0), .rect(3.0, 4.0), .line]
+    for shape in shapes {
+        print("{shape} covers {shape.area():.1}")
+    }
+}
+//= circle(2.0) covers 12.6
+//= rect(3.0, 4.0) covers 12.0
+//= line covers 0.0
