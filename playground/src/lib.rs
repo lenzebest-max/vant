@@ -26,7 +26,7 @@ pub unsafe extern "C" fn compile(p: *mut u8, n: usize) -> u32 {
     let errors = |l: &Loaded| l.ck.diags.iter().filter(|d| !d.warning).take(6).map(|d| l.ck.src.render(d, false)).collect::<Vec<_>>().join("\n");
     if l.failed() { let e = errors(&l); return give(0, e.into_bytes()) }
     if l.main_fn().is_none() && l.exports().is_empty() { return give(0, b"The program has no `fn main()`.".to_vec()) }
-    let m = l.lower(Opts { checks: true, tests: false, wasm: true, memprof: false });
+    let m = l.lower(Opts { checks: true, tests: false, wasm: true, memprof: false, separate: false });
     if l.failed() { let e = errors(&l); return give(0, e.into_bytes()) }
     match wasm::emit(&m) { Ok(b) => give(1, b), Err(e) => give(0, e.into_bytes()) }
 }

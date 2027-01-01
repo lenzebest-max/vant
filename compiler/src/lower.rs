@@ -19,7 +19,7 @@ struct Fb {
     scopes: Vec<Vec<DropE>>, loops: Vec<(u32, u32, usize)>, labels: u32, ret: Option<Ty>, sret: Option<E>, locals: Rc<Vec<Local>>, moved: HashSet<LocalId>, taken: HashSet<LocalId>, closure: u32,
 }
 #[derive(Clone, Default)]
-pub struct Opts { pub checks: bool, pub tests: bool, pub wasm: bool, pub memprof: bool }
+pub struct Opts { pub checks: bool, pub tests: bool, pub wasm: bool, pub memprof: bool, pub separate: bool }
 
 pub struct Lw<'c> { pub ck: &'c mut Ck, pub m: Module, pub opts: Opts, map: HashMap<Key, u32>, queue: Vec<(Key, u32)>, strs: HashMap<Rc<str>, u32>, hdrs: HashMap<Rc<str>, u32>, statics: HashMap<u32, u32>, exts: HashMap<u32, u32>, b: Fb, pub names: Vec<Key> }
 
@@ -56,7 +56,7 @@ impl<'c> Lw<'c> {
                 if !it.fnargs.is_empty() || fi.self_ty.is_none() && !it.subst.0.is_empty() { n = format!("{n}#{i}") }
                 let rt = self.ck.mods[fi.module as usize].is_std && fi.self_ty.is_none();
                 let doc_inline = d.doc.contains("@inline");
-                (n, Func { cold: rt && d.name.starts_with("rt_panic"), noret: rt && d.name.starts_with("rt_panic"), alloc: rt && d.name == "rt_alloc", noinline: rt && matches!(d.name.as_str(), "rt_alloc" | "rt_free" | "rt_realloc") || d.doc.contains("@noinline"), inline: doc_inline, ..Default::default() })
+                (n, Func { cold: rt && d.name.starts_with("rt_panic"), noret: rt && d.name.starts_with("rt_panic"), alloc: rt && d.name == "rt_alloc", noinline: self.opts.separate && !self.ck.mods[fi.module as usize].is_std || rt && matches!(d.name.as_str(), "rt_alloc" | "rt_free" | "rt_realloc") || d.doc.contains("@noinline"), inline: doc_inline, ..Default::default() })
             }
             Key::Closure(c) => (format!("closure#{c}"), Func::default()),
             Key::Start => ("_start".into(), Func { export: true, ..Default::default() }),

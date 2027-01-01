@@ -1,5 +1,13 @@
-fn main() {
-    let name = "world"
-    print("Hello, {name}!")
+fn greet(name: str) -> str {
+    "Ahoy, {name}!"
 }
-//= Hello, world!
+
+fn main() {
+    let crew = ["Nina", "Bo", "Sam"]
+    for name in crew {
+        print(greet(name))
+    }
+}
+//= Ahoy, Nina!
+//= Ahoy, Bo!
+//= Ahoy, Sam!

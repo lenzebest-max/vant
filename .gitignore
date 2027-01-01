@@ -4,3 +4,6 @@ target/
 *.ll
 .vant-cache/
 out/
+site/dist/
+site/build/
+tests/scratch/

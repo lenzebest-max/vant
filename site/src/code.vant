@@ -1,0 +1,120 @@
+// Colours for source code. Used by the site builder and, as WebAssembly, by the editor on the page.
+
+const WORDS: List[str] = ["and", "as", "assert", "break", "const", "continue", "else", "ensures", "enum", "export", "extern", "fail", "false", "fn", "for", "if", "impl", "import", "in", "let", "match", "move", "mut", "none", "not", "or", "own", "panic", "private", "repeat", "requires", "return", "self", "static", "struct", "sync", "test", "trait", "true", "unsafe", "var", "view", "while"]
+
+/// Make text safe to put in a page.
+fn escape(text: str) -> str {
+    var out = ""
+    for c in text.bytes() {
+        if c == '<' { out.append("&lt;") } else if c == '>' { out.append("&gt;") } else if c == '&' { out.append("&amp;") } else if c == '"' { out.append("&quot;") } else { out.append_byte(c) }
+    }
+    out
+}
+fn mark(mut out: str, class: str, text: str) {
+    out.append("<i class={class}>")
+    out.append(escape(text))
+    out.append("</i>")
+}
+fn name_char(c: u8) -> bool = c.is_letter() or c.is_digit() or c == '_'
+
+/// The position after a text literal that starts at `from`.
+fn skip_text(s: str, from: int) -> int {
+    let triple = s[from..].starts_with("\"\"\"")
+    var i = from + if triple { 3 } else { 1 }
+    while i < s.len {
+        if s[i] == '\\' { i += 2 }
+        else if triple and s[i..].starts_with("\"\"\"") { return i + 3 }
+        else if not triple and s[i] == '"' { return i + 1 }
+        else if s[i] == '\{' and s[i..].starts_with("\{\{") { i += 2 }
+        else if s[i] == '\{' {
+            i = skip_hole(s, i)
+        } else if not triple and s[i] == '\n' { return i }
+        else { i += 1 }
+    }
+    s.len
+}
+/// The position after an interpolated part that starts at `from`.
+fn skip_hole(s: str, from: int) -> int {
+    var depth = 0
+    var i = from
+    while i < s.len and s[i] != '\n' {
+        if s[i] == '"' {
+            i = skip_text(s, i)
+            continue
+        }
+        if s[i] == '\{' { depth += 1 }
+        if s[i] == '\}' { depth -= 1 }
+        i += 1
+        if depth == 0 { return i }
+    }
+    i
+}
+fn text_literal(s: str, mut out: str) {
+    var i = 0
+    var start = 0
+    while i < s.len {
+        if s[i] == '\\' { i += 2 }
+        else if s[i] == '\{' and i + 1 < s.len and s[i + 1] != '\{' {
+            let end = skip_hole(s, i)
+            mark(mut out, "s", s[start..i])
+            out.append("<i class=h>\{</i>")
+            out.append(highlight(s[i + 1..(end - 1).max(i + 1)]))
+            out.append("<i class=h>\}</i>")
+            start = end
+            i = end.max(i + 1)
+        } else { i += 1 }
+    }
+    mark(mut out, "s", s[start.min(s.len)..])
+}
+/// Source code as HTML.
+fn highlight(s: str) -> str {
+    var out = ""
+    var i = 0
+    while i < s.len {
+        let c = s[i]
+        if s[i..].starts_with("//") {
+            let end = s.find("\n", i) ?? s.len
+            mark(mut out, "c", s[i..end])
+            i = end
+        } else if c == '"' {
+            let end = skip_text(s, i).min(s.len)
+            text_literal(s[i..end], mut out)
+            i = end
+        } else if c == 'r' and i + 1 < s.len and (s[i + 1] == '"' or s[i + 1] == '#') {
+            let close = if s[i + 1] == '#' { "\"#" } else { "\"" }
+            let end = (s.find(close, i + 3) ?? s.len - close.len) + close.len
+            mark(mut out, "s", s[i..end])
+            i = end
+        } else if c == '\'' {
+            var end = i + 1
+            while end < s.len and s[end] != '\'' and s[end] != '\n' { end += if s[end] == '\\' { 2 } else { 1 } }
+            end = (end + 1).min(s.len)
+            mark(mut out, "s", s[i..end])
+            i = end
+        } else if name_char(c) {
+            var end = i
+            while end < s.len and (name_char(s[end]) or c.is_digit() and s[end] == '.' and end + 1 < s.len and s[end + 1].is_digit()) { end += 1 }
+            let word = s[i..end]
+            if c.is_digit() { mark(mut out, "n", word) }
+            else if WORDS.contains(word) { mark(mut out, "k", word) }
+            else if c >= 'A' and c <= 'Z' or ["int", "str", "bool", "char", "f64", "f32", "u8", "u16", "u32", "u64", "i8", "i16", "i32"].contains(word) { mark(mut out, "t", word) }
+            else if end < s.len and s[end] == '(' { mark(mut out, "f", word) }
+            else { out.append(escape(word)) }
+            i = end
+        } else {
+            out.append(escape(s[i..i + 1]))
+            i += 1
+        }
+    }
+    out
+}
+
+test "highlighting keeps the text" {
+    let html = highlight("let x = \"a \{y(1)\} b\" // <hi>")
+    assert html.find("<i class=k>let</i>") != none
+    assert html.find("<i class=f>y</i>") != none
+    assert html.find("&lt;hi&gt;") != none
+}
+test "broken code is fine" {
+    for bad in ["\"abc", "'", "r#\"x", "\"\{", "\"\{a\n", "\\", "\"\\"] { assert highlight(bad).len > 0 }
+}

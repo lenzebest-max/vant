@@ -1,0 +1,146 @@
+// A small Markdown reader: headings, lists, tables, code, links and emphasis.
+import code
+
+struct Page {
+    title: str = ""
+    html: str = ""
+    /// Second-level headings: id and text.
+    heads: List[(str, str)] = []
+}
+
+/// An address for a heading: `Get started` becomes `get-started`.
+fn slug(text: str) -> str {
+    var out = ""
+    for c in text.lower().bytes() {
+        if c.is_letter() or c.is_digit() { out.append_byte(c) } else if (c == ' ' or c == '-') and not out.ends_with("-") { out.append("-") }
+    }
+    out
+}
+/// Links between documents point to pages of the site.
+fn address(link: str) -> str {
+    if link.starts_with("http") or link.starts_with("#") { return link.copy() }
+    let name = link[(link.find("docs/") ?? -5) + 5..]
+    name.replace(".md", ".html").lower().replace("_", "-")
+}
+/// Emphasis, links and code inside a line.
+fn inline(s: str) -> str {
+    var out = ""
+    var i = 0
+    while i < s.len {
+        if s[i] == '`' {
+            let end = s.find("`", i + 1) ?? s.len
+            out.append("<code>{code.escape(s[i + 1..end])}</code>")
+            i = end + 1
+        } else if s[i..].starts_with("**") {
+            let end = s.find("**", i + 2) ?? s.len
+            out.append("<strong>{inline(s[i + 2..end])}</strong>")
+            i = end + 2
+        } else if s[i] == '[' {
+            let close = s.find("](", i) ?? -1
+            let end = s.find(")", close.max(i)) ?? -1
+            if close < 0 or end < 0 {
+                out.append("[")
+                i += 1
+                continue
+            }
+            out.append("<a href=\"{code.escape(address(s[close + 2..end]))}\">{inline(s[i + 1..close])}</a>")
+            i = end + 1
+        } else {
+            out.append(code.escape(s[i..i + 1]))
+            i += 1
+        }
+    }
+    out
+}
+fn cells(line: str) -> List[str] {
+    // `\|` is a literal bar inside a cell.
+    let bare = line.trim()
+    let inner = bare[1..bare.len - 1].replace("\\|", "\x01")
+    inner.split("|").map(|c| c.trim().replace("\x01", "|"))
+}
+fn starts_block(line: str) -> bool = line.trim().len == 0 or line.starts_with("#") or line.starts_with("```") or line.starts_with("- ") or line.starts_with("|") or line.starts_with("> ") or number(line) != none
+fn number(line: str) -> int? {
+    let dot = line.find(". ") ?? 0
+    if dot == 0 or dot > 2 { return none }
+    int.parse(line[..dot]).ok()
+}
+
+/// Turn a document into HTML.
+fn render(text: str) -> Page {
+    var page = Page()
+    let lines = text.lines()
+    var i = 0
+    while i < lines.len {
+        let line = lines[i]
+        if line.trim().len == 0 { i += 1 }
+        else if line.starts_with("```") {
+            let lang = line[3..].trim()
+            var body = ""
+            i += 1
+            while i < lines.len and not lines[i].starts_with("```") {
+                body.append(lines[i])
+                body.append("\n")
+                i += 1
+            }
+            i += 1
+            page.html.append("<pre class=code><code>{if lang == "vant" { code.highlight(body) } else { code.escape(body) }}</code></pre>\n")
+        } else if line.starts_with("#") {
+            var n = 0
+            while n < line.len and line[n] == '#' { n += 1 }
+            let title = line[n..].trim()
+            if n == 1 and page.title.len == 0 { page.title = title.copy() }
+            let id = slug(title)
+            if n == 2 { page.heads.push((id.copy(), inline(title))) }
+            page.html.append("<h{n} id=\"{id}\">{inline(title)}</h{n}>\n")
+            i += 1
+        } else if line.starts_with("|") {
+            page.html.append("<div class=scroll><table><thead><tr>")
+            for c in cells(line) { page.html.append("<th>{inline(c)}</th>") }
+            page.html.append("</tr></thead><tbody>")
+            i += 2
+            while i < lines.len and lines[i].starts_with("|") {
+                page.html.append("<tr>")
+                for c in cells(lines[i]) { page.html.append("<td>{inline(c)}</td>") }
+                page.html.append("</tr>")
+                i += 1
+            }
+            page.html.append("</tbody></table></div>\n")
+        } else if line.starts_with("- ") or number(line) != none {
+            let ordered = number(line) != none
+            let tag = if ordered { "ol" } else { "ul" }
+            page.html.append("<{tag}>")
+            while i < lines.len and (lines[i].starts_with("- ") or number(lines[i]) != none) {
+                let first = lines[i]
+                var item = first[(first.find(" ") ?? 0) + 1..].copy()
+                i += 1
+                while i < lines.len and lines[i].starts_with("  ") {
+                    item.append(" ")
+                    item.append(lines[i].trim())
+                    i += 1
+                }
+                page.html.append("<li>{inline(item)}</li>")
+            }
+            page.html.append("</{tag}>\n")
+        } else {
+            let quote = line.starts_with("> ")
+            var body = if quote { line[2..].copy() } else { line.copy() }
+            i += 1
+            while i < lines.len and (not starts_block(lines[i]) or quote and lines[i].starts_with("> ")) {
+                body.append(" ")
+                body.append(lines[i][if quote and lines[i].starts_with("> ") { 2 } else { 0 }..].trim())
+                i += 1
+            }
+            page.html.append(if quote { "<blockquote>{inline(body)}</blockquote>\n" } else { "<p>{inline(body)}</p>\n" })
+        }
+    }
+    page
+}
+
+test "blocks" {
+    let p = render("# Hi\n\nA `x < y` **b**\nnext [l](docs/GUIDE.md)\n\n- one\n- two\n\n| a | b |\n|---|---|\n| 1 | 2 \\| 3 |\n")
+    assert p.title == "Hi"
+    assert p.html.find("<code>x &lt; y</code> <strong>b</strong> next <a href=\"guide.html\">l</a>") != none
+    assert p.html.find("<ul><li>one</li><li>two</li></ul>") != none
+    assert p.html.find("<td>2 | 3</td>") != none
+}
+test "numbered list" { assert render("1. a\n2. b\n").html == "<ol><li>a</li><li>b</li></ol>\n" }

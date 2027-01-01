@@ -1,0 +1,20 @@
+name: Tests
+on:
+  push: { branches: [main] }
+  pull_request:
+permissions: { contents: read }
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install stable --profile minimal --component llvm-tools && rustup default stable
+      - run: cargo build --release
+      - run: node tests/run.mjs --vant target/release/vant.exe --profile dev
+      - run: node tests/run.mjs --vant target/release/vant.exe --profile release
+      - run: node tests/wasm.mjs target/release/vant.exe
+      - run: node tests/docs.mjs target/release/vant.exe
+      - run: node tests/servers.mjs target/release/vant.exe
+      - run: node tests/robust.mjs target/release/vant.exe 300

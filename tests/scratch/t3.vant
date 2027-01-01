@@ -1,8 +1,0 @@
-struct User {
-    name: str
-    boss: User? = none
-}
-fn main() {
-    let u = User(name: "Ann", boss: User(name: "Zed"))
-    print("{u.name}")
-}

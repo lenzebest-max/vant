@@ -1,0 +1,24 @@
+$ vant ai context best
+// generics.vant:16:1
+fn best[T: Scored](items: List[T]) -> str {
+    var top = 0
+    for i, item in items {
+        if item.score() > items[top].score() { top = i }
+    }
+    items[top].label()
+}
+// uses
+Player.label: fn label(self) -> str
+Player.score: fn score(self) -> int
+Team.label: fn label(self) -> str
+Team.score: fn score(self) -> int
+$ vant ai impact Player.score
+affected functions: Player.label, Team.label, Team.score, best, main
+tests to run: none
+
+$ vant check --json
+{"code":"E0303","severity":"error",
+ "message":"`crew` cannot be changed",
+ "file":"play-error.vant","line":6,"column":5,"end_line":6,"end_column":9,
+ "fix":{"title":"declare `var crew`",
+         "edits":[{"line":5,"column":5,"end_line":5,"end_column":8,"start":138,"end":141,"text":"var"}]}}

@@ -59,7 +59,7 @@ impl Result[T] {
         }
     }
     /// The value, or `none` when it failed.
-    fn ok_or_none(own self) -> T? {
+    fn ok(own self) -> T? {
         match move self {
             .ok(v) => .some(v)
             .err(_) => none
@@ -384,7 +384,7 @@ fn rt_test_end(index: int) {
 // ------------------------------------------------------------------ list ---
 
 impl List[T] {
-    fn grow(mut self, need: int) {
+    private fn grow(mut self, need: int) {
         let size = size_of(T)
         if size == 0 {
             self.cap = int.max
@@ -468,7 +468,7 @@ impl List[T] {
         .some(self.ptr.take(self.len))
     }
     /// Make sure the elements are not static data before taking one out.
-    fn detach(mut self) { if self.cap == 0 and self.len > 0 { self.grow(self.len) } }
+    private fn detach(mut self) { if self.cap == 0 and self.len > 0 { self.grow(self.len) } }
     /// Insert a value before position `index`.
     fn insert(mut self, index: int, own value: T) {
         if index < 0 or index > self.len { panic("insert position {index} is out of range for length {self.len}") }
@@ -742,7 +742,7 @@ impl List[str] {
 // ------------------------------------------------------------------ text ---
 
 impl str {
-    fn grow(mut self, need: int) {
+    private fn grow(mut self, need: int) {
         var cap = self.cap * 2
         if cap < 16 { cap = 16 }
         if cap < need { cap = need }
@@ -1292,7 +1292,7 @@ extern "ucrtbase.dll" {
     fn pow(x: f64, y: f64) -> f64
     fn fmod(x: f64, y: f64) -> f64
 }
-fn float_rem(x: f64, y: f64) -> f64 = fmod(x, y)
+private fn float_rem(x: f64, y: f64) -> f64 = fmod(x, y)
 
 /// The ratio of a circle's circumference to its diameter.
 const PI: f64 = 3.141592653589793

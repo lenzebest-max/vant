@@ -38,7 +38,7 @@ pub fn run(exe: &Path, args: &[String], syms: &[(u32, String)], names: &[String]
     }
     let mut v: Vec<_> = hits.into_iter().collect(); v.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
     if json { println!("[{}]", v.iter().map(|(f, k)| format!("{{\"function\":{},\"percent\":{:.1}}}", vantc::diag::js(f), *k as f64 * 100.0 / n as f64)).collect::<Vec<_>>().join(",")); return Ok(()) }
-    eprintln!("\n{:.0} ms, {n} samples. Functions that were merged into their caller count as the caller.", t0.elapsed().as_secs_f64() * 1000.0);
+    eprintln!("\n{:.0} ms, {n} samples. Library functions may be merged into their caller and then count as the caller.", t0.elapsed().as_secs_f64() * 1000.0);
     for (f, k) in v.iter().take(15) { eprintln!("{:>6.1}%  {f}", *k as f64 * 100.0 / n as f64) }
     Ok(())
 }

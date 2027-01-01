@@ -15,4 +15,7 @@ fn main() {
     print(share(10, 0))     // stops here and says why
 }
 //= 3
+//~ panic at main.vant:2:14: requires failed: people > 0
+//~   left:  0
+//~   right: 0
 //exit

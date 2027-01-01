@@ -133,12 +133,16 @@ fn hash(parts: &[&[u8]]) -> u64 { let mut h = 0xcbf29ce484222325u64; for p in pa
 
 pub struct Built { pub exe: PathBuf, pub syms: link::Symbols, pub names: Vec<String>, pub size: usize, pub secs: f64, pub cached: bool }
 #[derive(Default)]
-pub struct How { pub tests: bool, pub memprof: bool, pub fresh: bool }
+pub struct How { pub tests: bool, pub memprof: bool, pub fresh: bool, pub separate: bool }
 pub fn make(a: &Args, u: &Unit, l: &mut Loaded, p: Profile, h: How) -> Result<Built, String> {
     let t0 = Instant::now();
     let tg = target(a);
     if !h.tests && l.main_fn().is_none() && (tg != Target::Wasm || l.exports().is_empty()) { return Err("the program has no `fn main()`".into()) }
-    let use_llvm = p != Profile::Dev || a.has("llvm") || tg == Target::Linux;
+    let mut use_llvm = p != Profile::Dev || a.has("llvm") || tg == Target::Linux;
+    if use_llvm && tg == Target::Windows && build::llvm_dir().is_none() {
+        eprintln!("note: LLVM was not found, so the built-in code generator is used; the program will be larger and slower (see `vant doctor`)");
+        use_llvm = false;
+    }
     let exe_name = format!("{}{}{}", u.name, if h.tests { "-tests" } else { "" }, match tg { Target::Windows => ".exe", Target::Wasm => ".wasm", _ => "" });
     let dir = u.out.join(format!("{}{}", p.name(), match tg { Target::Linux if cfg!(windows) => "-linux", Target::Wasm => "-wasm", _ => "" }));
     let exe = a.get("out").filter(|_| !h.tests).map(PathBuf::from).unwrap_or(dir.join(&exe_name));
@@ -151,7 +155,7 @@ pub fn make(a: &Args, u: &Unit, l: &mut Loaded, p: Profile, h: How) -> Result<Bu
     let key = format!("{:016x}", hash(&parts));
     let stamp = dir.join(format!("{exe_name}.key"));
     if !h.fresh && a.get("out").is_none() && exe.is_file() && fs::read_to_string(&stamp).is_ok_and(|s| s == key) { return Ok(Built { size: fs::metadata(&exe).map_or(0, |m| m.len() as usize), exe, syms: vec![], names: vec![], secs: t0.elapsed().as_secs_f64(), cached: true }) }
-    let m = l.lower(Opts { checks: p.checks(), tests: h.tests, wasm: tg == Target::Wasm, memprof: h.memprof });
+    let m = l.lower(Opts { checks: p.checks(), tests: h.tests, wasm: tg == Target::Wasm, memprof: h.memprof, separate: h.separate });
     if l.failed() { show(l, a.has("json")); exit(1) }
     let gui = a.has("window") || u.proj.as_ref().is_some_and(|p| p.gui);
     let (bytes, syms) = if tg == Target::Wasm { (vantc::wasm::emit(&m)?, vec![]) } else if use_llvm { let o = build::llvm(&m, tg, p, a.has("native"), &dir, &u.name, gui, a.has("asm"))?; (o.exe, o.syms) } else { clif::compile(&m, tg, gui)? };
@@ -181,7 +185,7 @@ fn command(a: &Args) -> Result<(), String> {
         "check" | "lint" => {
             let t0 = Instant::now(); let (_, mut l) = open(true)?; let json = a.has("json");
             // Constants are computed while generating code.
-            if !l.failed() { l.lower(Opts { checks: true, tests: false, wasm: false, memprof: false }); }
+            if !l.failed() { l.lower(Opts { checks: true, tests: false, wasm: false, memprof: false, separate: false }); }
             let bad = show(&l, json);
             if bad { exit(1) }
             if !json { println!("no errors ({} files, {:.0} ms)", l.ck.src.files.iter().filter(|f| !f.is_std).count(), t0.elapsed().as_secs_f64() * 1000.0) }
@@ -238,7 +242,7 @@ fn command(a: &Args) -> Result<(), String> {
         }
         "profile" => {
             let (u, mut l) = open(false)?; if show(&l, false) { exit(1) }
-            let b = make(a, &u, &mut l, profile(a, Profile::Release), How { fresh: true, ..Default::default() })?;
+            let b = make(a, &u, &mut l, profile(a, Profile::Release), How { fresh: true, separate: true, ..Default::default() })?;
             #[cfg(windows)] prof::run(&abs(&b.exe), &a.rest, &b.syms, &b.names, a.has("json"))?;
             #[cfg(not(windows))] { let _ = b; return Err("the profiler works on Windows only so far; use `perf` on Linux".into()) }
         }
@@ -343,7 +347,7 @@ fn inspect(a: &Args) -> Result<(), String> {
         return Ok(())
     }
     let p = profile(a, Profile::Release);
-    if a.has("ir") { let m = l.lower(Opts { checks: p.checks(), tests: false, wasm: false, memprof: false }); print!("{}", vantc::llvm::emit(&m, vantc::llvm::Os::Windows)); return Ok(()) }
+    if a.has("ir") { let m = l.lower(Opts { checks: p.checks(), tests: false, wasm: false, memprof: false, separate: false }); print!("{}", vantc::llvm::emit(&m, vantc::llvm::Os::Windows)); return Ok(()) }
     let b = make(a, &u, &mut l, p, How { fresh: true, ..Default::default() })?;
     if a.has("asm") { let s = b.exe.with_file_name(format!("{}.s", u.name)); print!("{}", fs::read_to_string(&s).map_err(|_| "assembly output needs an LLVM profile")?); return Ok(()) }
     let mut v: Vec<(u32, String)> = b.syms.windows(2).map(|w| (w[1].0 - w[0].0, sym_name(&w[0].1, &b.names))).collect();

@@ -25,6 +25,9 @@ for (const name of readdirSync(path.join(here, 'vant')).map(f => f.replace('.van
   // Take turns, so that changes in clock speed affect every language.
   for (let i = 0; i < (name === 'hello' ? runs * 4 : runs); i++) for (const r of Object.values(row)) { const [ns, mem] = execFileSync(peak, [r.exe], { encoding: 'utf8' }).split(' ').map(Number); r.t.push(ns / 1e6); r.peak = Math.max(r.peak ?? 0, mem) }
   for (const r of Object.values(row)) { r.ms = +med(r.t).toFixed(3); r.min_ms = +Math.min(...r.t).toFixed(3); r.max_ms = +Math.max(...r.t).toFixed(3); r.all_ms = r.t.map(x => +x.toFixed(3)); r.peak_kb = Math.round(r.peak / 1024); delete r.t; delete r.peak; delete r.exe }
+  // The edit-and-run cycle: a full build without optimization.
+  const quick = { vant: o => [vant, ['build', path.join(here, 'vant', name + '.vant'), '--dev', '-o', o]], rust: o => ['rustc', ['--edition', '2024', path.join(here, 'rust', name + '.rs'), '-o', o]], c: o => ['gcc', ['-O0', path.join(here, 'c', name + '.c'), '-o', o, '-lm']] }
+  for (const [l, r] of Object.entries(row)) { const c = []; for (let i = 0; i < 3; i++) { const [p, a] = quick[l](path.join(out, `quick-${l}.exe`)); const t = performance.now(); execFileSync(p, a, E); c.push(performance.now() - t) } r.dev_build_ms = +med(c).toFixed(1) }
   res[name] = row
   console.log(name.padEnd(11), Object.entries(row).map(([l, r]) => `${l} ${r.ms} ms, ${r.peak_kb} KB, exe ${(r.bytes / 1024).toFixed(1)} KB, build ${r.build_ms} ms`).join(' | '))
 }

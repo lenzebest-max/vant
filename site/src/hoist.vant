@@ -1,5 +1,6 @@
 // Flags that fly in the wind. Compiled to WebAssembly for the page; the browser
 // calls `frame` and copies the picture from memory.
+import code
 import flags
 
 const COLS: int = 15
@@ -268,3 +269,22 @@ impl Scene {
         }
     }
 }
+
+// The editor on the page uses the same code colours as the rest of the site.
+static typed: str = ""
+static colored: str = ""
+/// Make room for text from the page and return where to put it.
+export fn room(size: int) -> int {
+    unsafe {
+        typed = "\0".repeat(size)
+        typed.ptr as int
+    }
+}
+/// Colour the text and return how long the result is.
+export fn color() -> int {
+    unsafe {
+        colored = code.highlight(typed)
+        colored.len
+    }
+}
+export fn colored_at() -> int { unsafe { colored.ptr as int } }

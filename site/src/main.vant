@@ -1,1 +1,320 @@
-fn main() { print("site") }
+// Builds the Vant website: reads samples, documents and measurements, writes HTML.
+// Run it from the repository: vant run site
+import code
+import flags
+import markdown
+import std.fs
+import std.json { Json }
+import std.json
+import std.process
+
+const REPO: str = "https://github.com/lenzebest-max/vant"
+const OUT: str = "site/dist"
+
+/// One part of the language on the front page.
+struct Part {
+    letter: char
+    title: str
+    text: str
+    sample: str
+}
+
+fn parts() -> List[Part] = [
+    Part('t', "Types", "Every value has a type, and you almost never have to write it down. A missing value is its own type, written `int?`, so there is no null to forget about. Structs get printing, comparing and copying for free.", "types"),
+    Part('o', "Ownership", "Each value has one owner and is freed the moment that owner is done. Functions borrow what they are given. If a function changes its argument it says `mut`, and so does the call; if it keeps the argument it says `own`. There is no garbage collector and no manual freeing.", "ownership"),
+    Part('p', "Patterns", "An enum lists every shape a value can take, each with its own data. `match` takes them apart, and the compiler tells you when a case is missing.", "patterns"),
+    Part('e', "Errors", "A function that can fail returns `int!`. Use `?` to pass a failure on, `??` to fall back, or `match` to handle it. Nothing is thrown behind your back, and an ignored failure is a compile error.", "errors"),
+    Part('l', "Lists, maps and text", "Lists, maps, sets and text are built in and always written the same way. Text is UTF-8, and values go straight into it with `\{name:>8\}`.", "lists"),
+    Part('g', "Generics and traits", "Write a function once for every type that can do what it needs. Each use is compiled for its exact types, so the result runs as fast as code written by hand.", "generics"),
+    Part('f', "Functions as values", "Pass small functions to sort, filter or repeat things. They can use the variables around them, and the compiler checks that nothing changes while something else is looking at it.", "closures"),
+    Part('c', "Contracts and tests", "State what a function expects and promises next to its name. Tests live in the same file and run with `vant test`. This sample breaks its own promise on purpose, and the message says where and with which values.", "contracts"),
+    Part('w', "Work on every core", "Spread work over all processor cores with one call. The functions you pass may read shared data but not change it, so two threads can never write to the same place. In this page the work runs on one thread; in a native program it uses all of them.", "parallel"),
+    Part('u', "Unsafe, in small boxes", "Call Windows or C functions directly, without a wrapper library. Anything the compiler cannot check has to sit inside `unsafe`, so it is easy to find and review. This one needs a native program.", "unsafe"),
+]
+
+fn inline(text: str) -> str = markdown.inline(text)
+
+/// A sample without the lines that hold its expected output.
+struct Sample {
+    source: str
+    output: str
+    native: bool
+}
+fn sample(name: str) -> Sample! {
+    let text = fs.read("site/samples/{name}.vant")?
+    var source = ""
+    var output = ""
+    for line in text.lines() {
+        if line.starts_with("//= ") { output.append("{line[4..]}\n") }
+        else if line.starts_with("//~ ") { output.append("{line[4..]}\n") }      // shown, but not compared by the tests
+        else if line.starts_with("//exit") or line.starts_with("//native") { continue }
+        else { source.append("{line}\n") }
+    }
+    Sample(source: source, output: output, native: text.find("//native") != none)
+}
+
+fn head(title: str, description: str) -> str = """
+    <!doctype html>
+    <html lang="en">
+    <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{title}</title>
+    <meta name="description" content="{description}">
+    <meta property="og:title" content="{title}">
+    <meta property="og:description" content="{description}">
+    <meta name="theme-color" content="#dfe9ee">
+    <link rel="icon" href="icon.svg">
+    <link rel="preload" href="familjen-grotesk.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="style.css">
+    </head>
+    <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="top">
+    <a class="logo" href="index.html" aria-label="Vant home">{flags.svg('v', "")}{flags.svg('a', "")}{flags.svg('n', "")}{flags.svg('t', "")}<span>Vant</span></a>
+    <nav aria-label="Main"><a href="index.html#language">Language</a><a href="index.html#playground">Playground</a><a href="index.html#speed">Speed</a><a href="guide.html">Docs</a><a href="{REPO}">GitHub</a></nav>
+    </header>
+
+    """
+
+fn foot(size: str) -> str = """
+    <footer>
+    <p>Vant is free and open source under the MIT licence. This site was written by a Vant program, and the flags, the code colours and the playground run as WebAssembly made by the Vant compiler ({size}). About 200 lines of JavaScript connect them to the browser.</p>
+    <p>Vant is not related to the Vue component library of the same name.</p>
+    <nav aria-label="Footer"><a href="guide.html">Guide</a><a href="library.html">Library</a><a href="limitations.html">Limitations</a><a href="{REPO}">Source</a></nav>
+    </footer>
+    </body>
+    </html>
+
+    """
+
+fn flag_mark(letter: char) -> str = "<div class=flag data-flag=\"{letter}\">{flags.svg(letter, "still")}</div>"
+
+fn code_block(name: str) -> str! {
+    let s = sample(name)?
+    let buttons = if s.native { "" } else { "<div class=tools><button class=run type=button>Run</button><button class=edit type=button>Edit</button><span class=took role=status></span></div>" }
+    let output = if s.output.len > 0 { "<pre class=output>{code.escape(s.output)}</pre>" } else { "<pre class=output hidden></pre>" }
+    "<div class=sample><pre class=code><code>{code.highlight(s.source)}</code></pre>{buttons}{output}</div>"
+}
+
+/// Milliseconds, short: 4.5, 108, 1,970.
+fn ms(x: f64) -> str {
+    if x < 10.0 { return "{x:.1} ms" }
+    let n = x.round() as int
+    if n >= 1000 { "{n / 1000},{n % 1000:03} ms" } else { "{n} ms" }
+}
+fn number(j: Json, lang: str, key: str) -> f64 = j.get(lang).get(key).as_number() ?? 0.0
+/// The typical factor between two languages over all benchmarks (geometric mean).
+fn factor(results: Json, a: str, b: str, skip: str) -> f64 {
+    var sum = 0.0
+    var n = 0
+    if let .object(all) = results {
+        for name, j in all {
+            let (x, y) = (number(j, a, "ms"), number(j, b, "ms"))
+            if name != "hello" and name != skip and x > 0.0 and y > 0.0 {
+                sum += (x / y).ln()
+                n += 1
+            }
+        }
+    }
+    (sum / n.max(1) as f64).exp()
+}
+
+const BENCHES: List[(str, str, str)] = [
+    ("trees", "Binary trees", "millions of small allocations"),
+    ("nbody", "N-body", "floating point, planets in orbit"),
+    ("matrix", "Matrix product", "700 by 700 numbers"),
+    ("spectral", "Spectral norm", "division and nested loops"),
+    ("mandelbrot", "Mandelbrot", "a tight loop over complex numbers"),
+    ("fannkuch", "Fannkuch", "shuffling small lists"),
+    ("words", "Word count", "text and a hash map, 3 million words"),
+    ("sorting", "Sorting", "5 million whole numbers"),
+]
+const LANGS: List[(str, str)] = [("vant", "Vant"), ("rust", "Rust"), ("c", "C")]
+
+fn chart(results: Json, key: str) -> str {
+    var out = "<div class=chart>"
+    for (id, title, about) in BENCHES {
+        let j = results.get(id)
+        var most = 0.0
+        for (l, _) in LANGS { most = most.max(number(j, l, key)) }
+        out.append("<div class=group><h4>{title}</h4><p>{about}</p>")
+        for (l, name) in LANGS {
+            let v = number(j, l, key)
+            if v == 0.0 { continue }
+            out.append("<div class=row><span class=who>{name}</span><span class=track><span class=\"bar {l}\" style=\"width:{v / most * 100.0:.1}%\"></span><span class=value>{ms(v)}</span></span></div>")
+        }
+        out.append("</div>")
+    }
+    out + "</div>"
+}
+fn table(results: Json) -> str {
+    var out = "<details class=numbers><summary>All numbers as a table</summary><div class=scroll><table><thead><tr><th>Program</th><th>Language</th><th>Time</th><th>Fastest</th><th>Peak memory</th><th>Program size</th><th>Optimized build</th><th>Quick build</th></tr></thead><tbody>"
+    for (id, title, _) in BENCHES {
+        for (l, name) in LANGS {
+            let j = results.get(id)
+            if number(j, l, "ms") == 0.0 { continue }
+            out.append("<tr><td>{title}</td><td>{name}</td><td>{number(j, l, "ms"):.1} ms</td><td>{number(j, l, "min_ms"):.1} ms</td><td>{number(j, l, "peak_kb") / 1024.0:.1} MB</td><td>{number(j, l, "bytes") / 1024.0:.1} KB</td><td>{number(j, l, "build_ms"):.0} ms</td><td>{number(j, l, "dev_build_ms"):.0} ms</td></tr>")
+        }
+    }
+    out + "</tbody></table></div></details>"
+}
+
+/// The middle value of a measurement over all benchmarks.
+fn typical(results: Json, lang: str, key: str) -> f64 {
+    var v: List[f64] = []
+    for (id, _, _) in BENCHES {
+        let x = number(results.get(id), lang, key)
+        if x > 0.0 { v.push(x) }
+    }
+    v.sort()
+    v[v.len / 2]
+}
+
+fn front(size: str) -> str! {
+    let bench = json.parse(fs.read("bench/results.json")?)?
+    let r = bench.get("results")
+    let hello = r.get("hello")
+    let hello_kb = number(hello, "vant", "bytes") / 1024.0
+    var out = head("Vant, a small and fast programming language", "Vant is a small, fast, memory-safe programming language with one clear way to write each thing. Try it in your browser.")
+    out.append("""
+        <main id="main">
+        <section class="hero">
+        <div class="say">
+        <h1>Say exactly what you mean.</h1>
+        <p class="lead">Vant is a small, fast programming language for people, and for the AI that writes code with them. There is one clear way to write each thing. Memory is safe without a garbage collector. A complete program fits in {hello_kb:.1} KB.</p>
+        <p class="go"><a class="button" href="#playground">Try it here</a><a class="button plain" href="#get">Get Vant</a></p>
+        <form class="word"><label for="word">Hoist your own word</label><input id="word" maxlength="6" value="vant" autocomplete="off" autocapitalize="off" spellcheck="false"></form>
+        </div>
+        <div class="show"><canvas id="hoist" role="img" aria-label="Signal flags flying in the wind. They spell Vant."></canvas>{code_block("hello")?}</div>
+        </section>
+        <section class="what"><div class="say"><h2 id="language">A flag for each part</h2></div><div class="show"><p>Ships use signal flags because every flag has one meaning and can be read from far away. Vant is built on the same idea. Here is the language, one flag at a time. Each sample is a complete program that you can run and change.</p></div></section>
+
+        """)
+    for p in parts() {
+        out.append("<section class=part id=\"{markdown.slug(p.title)}\"><div class=say><h2>{p.title}</h2><p>{inline(p.text)}</p></div><div class=show>{flag_mark(p.letter)}{code_block(p.sample)?}</div></section>\n")
+    }
+    // Playground
+    var options = ""
+    for (name, title) in [("play-life", "Game of life"), ("play-mandelbrot", "Mandelbrot in letters"), ("play-morse", "Morse code"), ("play-json", "Reading JSON"), ("play-error", "Three mistakes")] {
+        options.append("<option value=\"{code.escape(sample(name)?.source)}\">{title}</option>")
+    }
+    let first = sample("play-life")?.source
+    out.append("""
+        <section class="play" id="playground"><div class="inner">
+        <div class="intro"><h2>Playground</h2><p>This is the real compiler, running inside the page. Nothing is sent anywhere. Change the program and run it again, or break it and see what the compiler suggests.</p></div>
+        <div class="bar-tools"><button class="run" type="button">Run</button><button class="format" type="button">Format</button><label>Example <select>{options}</select></label><span class="took" role="status"></span></div>
+        <div class="desk"><div class="editor"><pre aria-hidden="true"><code>{code.highlight(first)}</code></pre><textarea aria-label="Vant program" spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off">{code.escape(first)}</textarea></div><pre class="output" tabindex="0" aria-label="Output">Press Run, or Ctrl and Enter.</pre></div>
+        </div></section>
+
+        """)
+    // Measurements
+    let tools = bench.get("tools")
+    out.append("""
+        <section class="part wide" id="speed"><div class="say"><h2>Speed</h2>
+        <p>The same programs in Vant, Rust and C, with the same algorithms and the same processor settings. Shorter bars are better. Each group has its own scale.</p>
+        <p>On most programs the three are close. Vant wins the tree benchmark by far, because it brings its own memory allocator and the others use the one in Windows. Leave that one out, and Vant takes {factor(r, "vant", "rust", "trees"):.2} times as long as Rust on average.</p>
+        <p>Rust sorts faster. Vant also needs more memory for the word count.</p>
+        <p class="small">{code.escape(bench.get("cpu").as_text() ?? "")}, {bench.get("os").as_text() ?? ""}. {tools.get("rust").as_text() ?? ""}, {tools.get("c").as_text() ?? ""}. Middle of {bench.get("runs").as_int() ?? 0} runs on {bench.get("date").as_text() ?? ""}. {bench.get("note").as_text() ?? ""} <a href="benchmarks.html">How this was measured</a>.</p></div>
+        <div class="show">{flag_mark('s')}<div class="key" aria-hidden="true"><span class="dot vant"></span>Vant <span class="dot rust"></span>Rust <span class="dot c"></span>C</div>{chart(r, "ms")}{table(r)}</div></section>
+        <section class="part" id="size"><div class="say"><h2>Build and ship</h2><p>The compiler writes the finished program itself, without a separate linker. That keeps the wait short and the result small.</p></div>
+        <div class="show">{flag_mark('b')}<div class="scroll"><table class="facts"><thead><tr><th></th><th>Vant</th><th>Rust</th><th>C</th></tr></thead><tbody>
+        <tr><th>Quick build while you work</th><td>{ms(typical(r, "vant", "dev_build_ms"))}</td><td>{ms(typical(r, "rust", "dev_build_ms"))}</td><td>{ms(typical(r, "c", "dev_build_ms"))}</td></tr>
+        <tr><th>Optimized build</th><td>{ms(typical(r, "vant", "build_ms"))}</td><td>{ms(typical(r, "rust", "build_ms"))}</td><td>{ms(typical(r, "c", "build_ms"))}</td></tr>
+        <tr><th>Hello world, file size</th><td>{hello_kb:.1} KB</td><td>{number(hello, "rust", "bytes") / 1024.0:.0} KB</td><td>{number(hello, "c", "bytes") / 1024.0:.1} KB</td></tr>
+        </tbody></table></div><p class="small">Middle value over the programs above. C here is GCC with its usual runtime.</p></div></section>
+
+        """)
+    out.append("""
+        <section class="part" id="agents"><div class="say"><h2>Made for AI agents too</h2><p>An agent does not have to read your whole project. It can ask the compiler for an outline, for one function with everything it uses, or for the tests that a change affects. Errors come as data with the exact edit that fixes them.</p><p>Point your agent at <code>vant mcp</code> and give it the <a href="vant-agent-guide.html">agent guide</a>.</p></div>
+        <div class="show">{flag_mark('a')}<div class="sample"><pre class="code"><code>{code.escape(fs.read("site/samples/agent.txt")?)}</code></pre></div></div></section>
+        <section class="part" id="tools"><div class="say"><h2>One kit</h2><p>Everything is in a single program: builds, tests, packages, formatting, documentation, a profiler, a memory report and an editor server.</p></div>
+        <div class="show">{flag_mark('k')}<dl class="kit">
+        <dt>vant run</dt><dd>build and start a program</dd><dt>vant test</dt><dd>run tests, also after one crashes</dd><dt>vant fix</dt><dd>apply the fixes the compiler suggests</dd><dt>vant fmt</dt><dd>one layout for all code</dd><dt>vant profile</dt><dd>find the slow functions</dd><dt>vant memory</dt><dd>count every allocation</dd><dt>vant inspect</dt><dd>see what makes a program big</dd><dt>vant add</dt><dd>use a package from a folder or from Git</dd><dt>vant doc</dt><dd>read the library without a browser</dd>
+        </dl></div></section>
+        <section class="part" id="status"><div class="say"><h2>How far along it is</h2><p>Version 0.1 is young. It is good for command-line tools, experiments and learning. Do not build your company on it yet.</p><p>The <a href="limitations.html">full list of limits</a> is kept up to date.</p></div>
+        <div class="show">{flag_mark('h')}<div class="scroll"><table class="facts left"><tbody>
+        <tr><th>Works today</th><td>Everything on this page, on Windows x64. WebAssembly output. The standard library for files, JSON, time, threads, HTTP, processes, regular expressions and checksums.</td></tr>
+        <tr><th>Not there yet</th><td>Async functions, channels, trait objects, computing at compile time, source-level debugging, a macOS version, and a Linux library.</td></tr>
+        <tr><th>Planned</th><td>A compiler written in Vant, and Phantom, a small browser engine for agents written in Vant.</td></tr>
+        </tbody></table></div></div></section>
+        <section class="part last" id="get"><div class="say"><h2>Download</h2><p>Vant runs on 64-bit Windows. Unpack the download and put <code>vant.exe</code> on your path. Or build it from source with Rust.</p><p>Fast builds work right away. For optimized programs Vant also uses LLVM, and <code>vant doctor</code> tells you how to get it.</p></div>
+        <div class="show">{flag_mark('d')}<p class="go"><a class="button" href="{REPO}/releases/latest">Download for Windows</a><a class="button plain" href="guide.html">Read the guide</a></p>
+        <div class="sample"><pre class="code"><code>cargo install --git {REPO} vantc
+
+        vant new hello
+        cd hello
+        vant run</code></pre></div></div></section>
+        </main>
+
+        """)
+    out.append("<script src=\"page.js\" defer></script>\n")
+    out.append(foot(size))
+    out
+}
+
+const DOCS: List[(str, str)] = [
+    ("docs/GUIDE.md", "Guide"), ("library", "Library"), ("docs/SPEC.md", "Language reference"), ("docs/MEMORY.md", "Memory"), ("VANT_AGENT_GUIDE.md", "Agent guide"),
+    ("docs/BENCHMARKS.md", "Benchmarks"), ("docs/LIMITATIONS.md", "Limitations"), ("docs/ARCHITECTURE.md", "Inside the compiler"), ("docs/DECISIONS.md", "Decisions"), ("docs/ROADMAP.md", "Roadmap"),
+]
+fn page_name(path: str) -> str = if path == "library" { "library.html" } else { markdown.address("docs/{fs.name(path)}") }
+
+fn doc_page(path: str, page: markdown.Page, size: str) -> str {
+    var side = ""
+    for (p, title) in DOCS {
+        side.append("<li><a href=\"{page_name(p)}\"{if p == path { " aria-current=page" } else { "" }}>{title}</a>")
+        if p == path and page.heads.len > 1 {
+            side.append("<ul>")
+            for (id, text) in page.heads { side.append("<li><a href=\"#{id}\">{text}</a></li>") }
+            side.append("</ul>")
+        }
+        side.append("</li>")
+    }
+    head("{page.title} - Vant", "Vant documentation: {page.title}") + "<div class=docs><nav class=side aria-label=Documentation><ul>{side}</ul></nav><main id=main class=text>{page.html}</main></div>" + foot(size)
+}
+
+/// Run the compiler, and show its message when something goes wrong.
+fn compiler(vant: str, args: List[str]) -> str! {
+    let o = process.run(vant, args)?
+    if o.code != 0 { fail "vant {args.join(" ")}:\n{o.text}" }
+    o.text.copy()
+}
+/// The reference of the standard library, straight from the compiler.
+fn library(vant: str) -> markdown.Page! {
+    var page = markdown.Page(title: "Standard library")
+    page.html.append("<h1>Standard library</h1><p>These are the signatures that the compiler knows, as printed by <code>vant doc</code>. Names in <code>core</code> are always available; the others need an import, such as <code>import std.fs</code>.</p>")
+    for name in compiler(vant, ["doc", "core"])?.lines()[..1] { let _ = name }
+    for m in compiler(vant, ["ai", "std"])?.lines() {
+        let name = m.words().first() ?? ""
+        if name.len == 0 { continue }
+        let id = markdown.slug(name.replace(".", "-"))
+        page.heads.push((id.copy(), name.copy()))
+        page.html.append("<h2 id=\"{id}\">{name}</h2><pre class=code><code>{code.highlight(compiler(vant, ["doc", name.copy()])?)}</code></pre>")
+    }
+    page
+}
+
+fn main() -> ()! {
+    let vant = args().get(1) ?? "vant"
+    fs.make_dir(OUT)?
+    for f in fs.walk("site/web")? { fs.write(fs.join(OUT, fs.name(f)), fs.read(f)?)? }
+    for f in fs.walk("site/assets")? { fs.write(fs.join(OUT, fs.name(f)), fs.read(f)?)? }
+    fs.write(fs.join(OUT, "icon.svg"), flags.svg('v', "").replace("<svg ", "<svg xmlns=\"http://www.w3.org/2000/svg\" "))?
+    let _ = compiler(vant, ["build", "site/src/hoist.vant", "--target", "wasm", "-o", fs.join(OUT, "page.wasm")])?
+    let size = "{(fs.read(fs.join(OUT, "page.wasm"))?.len + 512) / 1024} KB"
+    fs.write(fs.join(OUT, "index.html"), front(size)?)?
+    for (path, _) in DOCS {
+        let page = if path == "library" { library(vant)? } else { markdown.render(fs.read(path)?) }
+        fs.write(fs.join(OUT, page_name(path)), doc_page(path, page, size))?
+    }
+    print("wrote {fs.list(OUT)?.len} files to {OUT}")
+}
+
+test "samples can be read" {
+    for p in parts() { assert sample(p.sample)!.source.len > 0 }
+}
+test "times" {
+    assert ms(4.46) == "4.5 ms"
+    assert ms(1969.8) == "1,970 ms"
+    assert ms(1005.0) == "1,005 ms"
+}
